@@ -31,7 +31,7 @@ public class JogoServant extends UnicastRemoteObject implements IJogo {
 
     @Override
     public synchronized boolean realizarJogada(int jogadorId, int posicao) throws RemoteException {
-        if(jogadorId != turnoAtual || posicao < 0 || posicao >= 9 || tabuleiro[posicao] != '-'){
+        if(totalJogadores < 2 || jogadorId != turnoAtual || posicao < 0 || posicao >= 9 || tabuleiro[posicao] != '-'){
             return false; //Jogada inválida
         }
 
@@ -43,7 +43,8 @@ public class JogoServant extends UnicastRemoteObject implements IJogo {
     @Override
     public synchronized String obterEstadoJogo() throws RemoteException {
         StringBuilder sb = new StringBuilder();
-        sb.append("\nTurno do jogador: ").append(turnoAtual).append("\n");
+        sb.append("\nJogadores conectados: ").append(totalJogadores).append("\n");
+        sb.append("Turno do jogador: ").append(turnoAtual).append("\n");
         for (int i = 0; i < 9; i++) {
             sb.append(tabuleiro[i]).append(" ");
             if((i+ 1) % 3 == 0) sb.append("\n");
