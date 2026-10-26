@@ -41,32 +41,33 @@ A aplicação utiliza **Java RMI** para permitir a comunicação entre os client
 
 ## 🚀 Como executar
 
-Execute os comandos abaixo no diretório que contém os arquivos `.java`.
-
-### 1. Compilar os arquivos
+Na raiz do repositório, compile todos os fontes:
 
 ```bash
-javac *.java
+javac -d bin src/interfaces/IJogo.java src/server/*.java src/client/*.java src/App.java
 ```
 
-### 2. Iniciar o servidor
-
-Em um terminal, execute:
+Em terminais separados, inicie o servidor e dois clientes. O servidor aceita jogadas somente depois que os dois jogadores forem registrados:
 
 ```bash
-java ServidorJogo
+java -cp bin server.ServidorJogo
+java -cp bin client.ClienteJogo
+java -cp bin client.ClienteJogo
 ```
 
-### 3. Iniciar os clientes
-
-Abra **dois terminais separados** e execute em cada um:
+Para usar a interface gráfica, execute `client.ClienteJogoGUI` no lugar do cliente de terminal. É possível informar o host como argumento; sem argumento, será usado `localhost`:
 
 ```bash
-java ClienteJogo
+java -cp bin client.ClienteJogoGUI [host]
 ```
 
+A porta do RMI Registry é `1099` e o serviço se chama `JogoService`. O cliente gráfico atualiza o estado por polling a cada segundo e indica quando está aguardando o segundo jogador.
 ## 📌 Observações
 
 - Inicie o servidor antes de abrir os clientes.
 - Os comandos acima pressupõem que o Java esteja instalado e configurado no `PATH`.
 - O servidor usa a porta `1099` para o RMI Registry, conforme descrito na arquitetura.
+
+## 🖥️ Cliente gráfico (Java Swing)
+
+O cliente gráfico apresenta um tabuleiro 3×3 clicável, identifica o jogador e seu símbolo, mostra o estado da partida e atualiza o tabuleiro por polling a cada segundo. As chamadas RMI ocorrem em segundo plano para manter a interface responsiva; vitórias e empates são identificados visualmente. O cliente aguarda os dois jogadores antes de habilitar jogadas. O cliente de terminal permanece disponível.
