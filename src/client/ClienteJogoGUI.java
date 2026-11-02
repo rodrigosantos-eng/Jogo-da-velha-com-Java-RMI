@@ -37,6 +37,9 @@ public class ClienteJogoGUI extends JFrame {
     private int meuId;
     private int turnoAtual;
     private int totalJogadores;
+    private int pedidosReinicio;
+    private boolean pediuReinicio;
+    private final JButton reinicioButton = new JButton("Solicitar revanche");
     private char[] tabuleiro = "---------".toCharArray();
     private int[] linhaVencedora;
     private boolean ocupado;
@@ -74,7 +77,13 @@ public class ClienteJogoGUI extends JFrame {
         add(tabuleiroPanel, BorderLayout.CENTER);
         statusLabel.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 16));
         statusLabel.setBorder(BorderFactory.createEmptyBorder(0, 10, 14, 10));
-        add(statusLabel, BorderLayout.SOUTH);
+        JPanel rodape = new JPanel(new BorderLayout(8, 8));
+        rodape.add(statusLabel, BorderLayout.CENTER);
+        reinicioButton.setEnabled(false);
+        reinicioButton.addActionListener(e -> solicitarReinicio());
+        rodape.add(reinicioButton, BorderLayout.SOUTH);
+        rodape.setBorder(BorderFactory.createEmptyBorder(0, 10, 12, 10));
+        add(rodape, BorderLayout.SOUTH);
 
         polling = new Timer(1000, e -> consultarEstado());
         addWindowListener(new WindowAdapter() {
@@ -108,29 +117,57 @@ public class ClienteJogoGUI extends JFrame {
     }
 
     private void consultarEstado() {
-        if (encerrado || jogo == null || ocupado || partidaEncerrada) return;
+        if (encerrado || jogo == null || ocupado) return;
         executarRemoto(() -> interpretarEstado(jogo.obterEstadoJogo()), estado -> {
             Estado dadosEstado = (Estado) estado;
             tabuleiro = dadosEstado.tabuleiro;
             turnoAtual = dadosEstado.turno;
             totalJogadores = dadosEstado.totalJogadores;
+            pedidosReinicio = dadosEstado.pedidosReinicio;
             linhaVencedora = encontrarVitoria(tabuleiro);
             if (linhaVencedora != null) {
                 partidaEncerrada = true;
                 int vencedor = tabuleiro[linhaVencedora[0]] == 'X' ? 1 : 2;
-                statusLabel.setText(vencedor == meuId ? "Você venceu!" : "Você perdeu");
-                polling.stop();
+                atualizarStatusFim(vencedor == meuId ? "Você venceu!" : "Você perdeu");
             } else if (tabuleiroCheio(tabuleiro)) {
                 partidaEncerrada = true;
-                statusLabel.setText("Empate");
-                polling.stop();
-            } else if (totalJogadores < 2) {
-                statusLabel.setText("Aguardando outro jogador");
+                atualizarStatusFim("Empate");
             } else {
-                statusLabel.setText(turnoAtual == meuId ? "Sua vez" : "Vez do adversário");
+                partidaEncerrada = false;
+                linhaVencedora = null;
+                if (pedidosReinicio == 0) pediuReinicio = false;
+                reinicioButton.setEnabled(false);
+                reinicioButton.setText("Solicitar revanche");
+                if (totalJogadores < 2) {
+                    statusLabel.setText("Aguardando outro jogador");
+                } else {
+                    statusLabel.setText(turnoAtual == meuId ? "Sua vez" : "Vez do adversário");
+                }
             }
             atualizarTabuleiro();
         }, "Conexão perdida ao consultar o jogo. Verifique o servidor.");
+    }
+
+    private void atualizarStatusFim(String resultado) {
+        if (pedidosReinicio > 0) {
+            statusLabel.setText(pediuReinicio
+                    ? "Pedido de revanche enviado; aguardando o adversário"
+                    : "O adversário pediu revanche; aceite para reiniciar");
+        } else {
+            statusLabel.setText(resultado);
+        }
+        reinicioButton.setText(pediuReinicio ? "Pedido enviado" : "Solicitar revanche");
+        reinicioButton.setEnabled(!ocupado && !pediuReinicio);
+    }
+
+    private void solicitarReinicio() {
+        if (ocupado || !partidaEncerrada || pediuReinicio) return;
+        executarRemoto(() -> jogo.solicitarReinicio(meuId), resultado -> {
+            pediuReinicio = true;
+            boolean reiniciou = ((Boolean) resultado).booleanValue();
+            if (reiniciou) pediuReinicio = false;
+            consultarEstado();
+        }, "Não foi possível solicitar a revanche. Verifique a conexão com o servidor.");
     }
 
     private void jogar(int posicao) {
@@ -195,12 +232,15 @@ public class ClienteJogoGUI extends JFrame {
         java.util.regex.Matcher jogadores = java.util.regex.Pattern.compile("Jogadores conectados:\\s*(\\d+)").matcher(resposta);
         if (!jogadores.find()) throw new RemoteException("O servidor não informou quantos jogadores estão conectados.");
         int totalJogadores = Integer.parseInt(jogadores.group(1));
+        java.util.regex.Matcher pedidos = java.util.regex.Pattern.compile("Pedidos de revanche:\\s*(\\d+)").matcher(resposta);
+        if (!pedidos.find()) throw new RemoteException("O servidor não informou os pedidos de revanche.");
+        int pedidosReinicio = Integer.parseInt(pedidos.group(1));
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("Turno do jogador:\\s*(\\d+)").matcher(resposta);
         if (!m.find()) throw new RemoteException("Formato de estado inesperado: " + resposta);
         int turno = Integer.parseInt(m.group(1));
         String marcas = resposta.replaceAll("(?s).*Turno do jogador:\\s*\\d+", "").replaceAll("[^XO-]", "");
         if (marcas.length() != 9) throw new RemoteException("O tabuleiro recebido está incompleto.");
-        return new Estado(marcas.toCharArray(), turno, totalJogadores);
+        return new Estado(marcas.toCharArray(), turno, totalJogadores, pedidosReinicio);
     }
 
     private static int[] encontrarVitoria(char[] b) {
@@ -223,10 +263,12 @@ public class ClienteJogoGUI extends JFrame {
         final char[] tabuleiro;
         final int turno;
         final int totalJogadores;
-        Estado(char[] tabuleiro, int turno, int totalJogadores) {
+        final int pedidosReinicio;
+        Estado(char[] tabuleiro, int turno, int totalJogadores, int pedidosReinicio) {
             this.tabuleiro = tabuleiro;
             this.turno = turno;
             this.totalJogadores = totalJogadores;
+            this.pedidosReinicio = pedidosReinicio;
         }
     }
     private static final class Conexao {

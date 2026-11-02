@@ -16,4 +16,7 @@ public interface IJogo extends Remote{
 
     //Consulta o estado do jogo (tabuleuro e turno)
     String obterEstadoJogo() throws RemoteException;
+
+    // Registra o pedido de revanche; reinicia quando ambos aceitarem
+    boolean solicitarReinicio(int jogadorId) throws RemoteException;
 }

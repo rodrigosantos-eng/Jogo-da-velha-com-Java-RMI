@@ -61,7 +61,7 @@ Para usar a interface gráfica, execute `client.ClienteJogoGUI` no lugar do clie
 java -cp bin client.ClienteJogoGUI [host]
 ```
 
-A porta do RMI Registry é `1099` e o serviço se chama `JogoService`. O cliente gráfico atualiza o estado por polling a cada segundo e indica quando está aguardando o segundo jogador.
+A porta do RMI Registry é `1099` e o serviço se chama `JogoService`. O cliente gráfico atualiza o estado por polling a cada segundo e indica quando está aguardando o segundo jogador. Ao fim da partida, cada jogador pode solicitar uma revanche; o servidor reinicia o tabuleiro quando ambos aceitarem.
 ## 📌 Observações
 
 - Inicie o servidor antes de abrir os clientes.
