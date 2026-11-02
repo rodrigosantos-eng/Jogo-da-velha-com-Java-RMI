@@ -13,7 +13,7 @@ public class JogoServant extends UnicastRemoteObject implements IJogo {
     private int turnoAtual = 1; // Jogador 1 começa
 
     public JogoServant() throws RemoteException {
-        super();
+        super(1100);
         Arrays.fill(tabuleiro, '-');
     }
 

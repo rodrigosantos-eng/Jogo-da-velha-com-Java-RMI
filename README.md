@@ -62,6 +62,39 @@ java -cp bin client.ClienteJogoGUI [host]
 ```
 
 A porta do RMI Registry é `1099` e o serviço se chama `JogoService`. O cliente gráfico atualiza o estado por polling a cada segundo e indica quando está aguardando o segundo jogador. Ao fim da partida, cada jogador pode solicitar uma revanche; o servidor reinicia o tabuleiro quando ambos aceitarem.
+### Executar os dois clientes na mesma máquina
+
+1. Compile os fontes uma vez com o comando acima.
+2. Em um terminal, inicie o servidor:
+
+   ```bash
+   java -cp bin server.ServidorJogo
+   ```
+
+3. Abra outros dois terminais e execute em cada um:
+
+   ```bash
+   java -cp bin client.ClienteJogoGUI
+   ```
+
+### Executar em máquinas diferentes na mesma LAN
+
+1. Compile o projeto nas máquinas que executarão o servidor e os clientes.
+2. Na máquina do servidor, execute `ipconfig` e anote o endereço IPv4 da interface conectada à rede, por exemplo `192.168.1.50`.
+3. Libere conexões TCP de entrada nas portas `1099` (Registry RMI) e `1100` (objeto remoto) no firewall da máquina do servidor.
+4. Inicie o servidor anunciando esse IPv4:
+
+   ```bash
+   java -Djava.rmi.server.hostname=192.168.1.50 -cp bin server.ServidorJogo
+   ```
+
+5. Em cada máquina cliente, execute a GUI passando o IPv4 do servidor:
+
+   ```bash
+   java -cp bin client.ClienteJogoGUI 192.168.1.50
+   ```
+
+As máquinas precisam conseguir se comunicar pela mesma rede local. Substitua `192.168.1.50` pelo endereço IPv4 real do servidor. O servidor usa a porta `1099` para o Registry e `1100` para as chamadas RMI do jogo.
 ## 📌 Observações
 
 - Inicie o servidor antes de abrir os clientes.

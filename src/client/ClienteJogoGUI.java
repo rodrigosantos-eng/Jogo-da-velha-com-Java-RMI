@@ -24,8 +24,8 @@ import javax.swing.Timer;
 
 /** Cliente gráfico do Jogo da Velha, conectado ao servidor por Java RMI. */
 public class ClienteJogoGUI extends JFrame {
-    private static final Color COR_X = new Color(35, 92, 160);
-    private static final Color COR_O = new Color(190, 70, 58);
+    private static final Color COR_X = new Color(190, 45, 45);
+    private static final Color COR_O = new Color(35, 92, 160);
     private static final Color COR_VITORIA = new Color(167, 224, 175);
 
     private final String host;
