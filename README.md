@@ -123,7 +123,6 @@ As máquinas precisam conseguir se comunicar pela mesma rede local. Substitua `1
 - Inicie o servidor antes de abrir os clientes.
 - Os comandos acima pressupõem que o Java esteja instalado e configurado no `PATH`.
 - A partida aceita apenas dois jogadores; para jogar de novo depois de encerrar um cliente, reinicie o servidor.
-- O arquivo `App.java` gerado pelo template do VS Code não faz parte do jogo e pode ser removido.
 
 ## 🖥️ Cliente gráfico (Java Swing)
 
