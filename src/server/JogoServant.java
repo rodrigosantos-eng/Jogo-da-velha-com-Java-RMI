@@ -50,7 +50,7 @@ public class JogoServant extends UnicastRemoteObject implements IJogo, AutoClose
         return partida.obterEstado(token);
     }
 
-    @Override public synchronized boolean escolherCartas(String token, Carta primeira, Carta segunda) {
+    @Override public synchronized boolean escolherCartas(String token, int primeira, int segunda) {
         return partida.escolherCartas(token, primeira, segunda);
     }
 

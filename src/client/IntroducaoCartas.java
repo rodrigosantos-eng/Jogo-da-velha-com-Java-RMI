@@ -4,7 +4,6 @@ import interfaces.Carta;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
-import java.util.List;
 
 import static client.EstiloJogo.*;
 
@@ -20,7 +19,6 @@ final class IntroducaoCartas extends JPanel {
     private final Timer transicao = new Timer(16, e -> animar());
     private long inicio;
     private int indice;
-    private transient List<Carta> oferta = List.of();
 
     IntroducaoCartas() {
         super(new BorderLayout(0, 12));
@@ -62,20 +60,14 @@ final class IntroducaoCartas extends JPanel {
         seguinte.setText(compacto ? "Próxima" : "Próxima habilidade");
     }
 
-    void preparar(List<Carta> novaOferta) {
-        oferta = novaOferta;
-        exibir(oferta.isEmpty() ? 0 : oferta.getFirst().ordinal());
-    }
-
-    void mostrar(Carta carta) {
-        exibir(carta.ordinal());
+    void preparar() {
+        exibir(0);
     }
 
     private void exibir(int posicao) {
         indice = posicao;
         Carta carta = cartas[indice];
-        disponibilidade.setText((indice + 1) + "/" + cartas.length
-                + (oferta.contains(carta) ? " · Na sua oferta" : " · Fora da sua oferta"));
+        disponibilidade.setText((indice + 1) + "/" + cartas.length);
         titulo.setForeground(DemonstracaoCarta.cor(carta));
         titulo.setText(ClienteJogoGUI.nomeCarta(carta));
         efeito.setText("<html><div style='width: 160px'>" + ClienteJogoGUI.efeitoCarta(carta) + "<br>"

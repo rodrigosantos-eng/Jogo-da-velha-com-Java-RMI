@@ -10,7 +10,7 @@ public record EstadoJogo(
         char[] tabuleiro, int[] idades, int[] escudos, int[] bloqueios, int[] linhaVencedora,
         int[] turnos, long[] reservasMs, long restanteMs, boolean cartasLiberadas, boolean duplaAtiva,
         boolean escolheuCartas, boolean pediuRevanche, int pedidosRevanche,
-        List<Carta> oferta, List<Carta> mao, int cartasAdversarias,
+        int quantidadeCartasFechadas, List<Carta> mao, int cartasAdversarias,
         List<UsoCarta> historico, List<PerfilJogador> jogadores) implements Serializable {
     private static final long serialVersionUID = 1L;
 

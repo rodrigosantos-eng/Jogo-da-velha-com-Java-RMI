@@ -16,7 +16,7 @@ public interface IJogo extends Remote {
     EstadoJogo obterEstado(String token)
             throws RemoteException;
 
-    boolean escolherCartas(String token, Carta primeira, Carta segunda)
+    boolean escolherCartas(String token, int primeira, int segunda)
             throws RemoteException;
 
     boolean realizarJogada(String token, int posicao)
@@ -47,7 +47,7 @@ O método `close()`, disponibilizado por `AutoCloseable` no servente, é uma ope
 
 `Sessao` e `EstadoJogo` implementam `Serializable` e declaram `serialVersionUID = 1L`. São transportados por valor: o cliente recebe dados serializados, sem referências diretas às estruturas internas do servidor. A enumeração `Carta` também pode ser transportada pela serialização Java.
 
-O objeto `EstadoJogo` contém fase, resultado, jogador solicitante, quantidade de jogadores registrados, turno, vencedor, rodada, colocações restantes, tabuleiro, idades das peças, escudos, bloqueios, linha vencedora, contadores de turnos, reservas e tempo restante. Também informa seleção de cartas, pedidos de revanche, oferta e mão do solicitante, quantidade de cartas adversárias e histórico público. Os vetores por jogador usam os índices 1 e 2; as casas do tabuleiro usam os índices 0 a 8. O valor `vencedor == 0` deve ser interpretado em conjunto com a fase: durante a partida não há vencedor definido; em uma partida encerrada representa empate.
+O objeto `EstadoJogo` contém fase, resultado, jogador solicitante, quantidade de jogadores registrados, turno, vencedor, rodada, colocações restantes, tabuleiro, idades das peças, escudos, bloqueios, linha vencedora, contadores de turnos, reservas e tempo restante. Também informa seleção de cartas, pedidos de revanche, quantidade de cartas fechadas e mão confirmada do solicitante, quantidade de cartas adversárias e histórico público. Os vetores por jogador usam os índices 1 e 2; as casas do tabuleiro usam os índices 0 a 8. O valor `vencedor == 0` deve ser interpretado em conjunto com a fase: durante a partida não há vencedor definido; em uma partida encerrada representa empate.
 
 ### 3.3. Listagem detalhada dos métodos
 
@@ -65,18 +65,18 @@ O objeto `EstadoJogo` contém fase, resultado, jogador solicitante, quantidade d
 **Assinatura:** `EstadoJogo obterEstado(String token) throws RemoteException`.
 
 - **Parâmetro:** `token`, credencial do jogador solicitante.
-- **Retorno:** `EstadoJogo`, construído como uma cópia independente e filtrado para o solicitante. A mão e a oferta do oponente não são incluídas.
+- **Retorno:** `EstadoJogo`, construído como uma cópia independente e filtrado para o solicitante. Nenhuma oferta é transmitida. A resposta inclui apenas a mão confirmada do solicitante.
 - **Exceções:** `RemoteException` para falhas remotas; `SecurityException` para sessão inválida, inclusive token nulo.
 - **Comportamento:** atualiza os prazos, registra o contato autenticado e produz o snapshot. Portanto, consultar o estado também participa do heartbeat usado na detecção de abandono.
 
 #### 3.3.3. `escolherCartas`
 
-**Assinatura:** `boolean escolherCartas(String token, Carta primeira, Carta segunda) throws RemoteException`.
+**Assinatura:** `boolean escolherCartas(String token, int primeira, int segunda) throws RemoteException`.
 
-- **Parâmetros:** `token` autentica o participante; `primeira` e `segunda` identificam as duas cartas escolhidas.
-- **Retorno:** `true` se a seleção for aceita; `false` se a fase não permitir a escolha, o jogador já tiver confirmado, as cartas forem iguais ou alguma delas não pertencer à oferta. Valores nulos também são recusados.
+- **Parâmetros:** `token` autentica o participante; `primeira` e `segunda` identificam duas posições distintas de 1 a 4.
+- **Retorno:** `true` se a seleção for aceita; `false` se a fase não permitir a escolha, o jogador já tiver confirmado, as posições forem iguais ou estiverem fora de 1 a 4.
 - **Exceções:** `RemoteException` e `SecurityException`, nas condições gerais de comunicação e autenticação.
-- **Comportamento:** armazena a escolha privada após sortear a ordem das duas cartas. Quando ambos confirmam, inicia a fase `JOGANDO` e o relógio do primeiro turno.
+- **Comportamento:** armazena a escolha privada após sortear a ordem das duas cartas. Quando ambos confirmam, o servidor aguarda 1,5 segundo para revelar as mãos antes de iniciar a fase `JOGANDO` e o relógio.
 
 #### 3.3.4. `realizarJogada`
 
@@ -174,13 +174,13 @@ As rotinas do motor mantêm os seguintes invariantes dentro das seções crític
 - Contadores de turnos controlam a expiração dos escudos; bloqueios são removidos ao concluir o turno do jogador afetado.
 - Reserva, turno atual, colocações restantes e resultado são decididos no servidor.
 
-`obterEstado` cria novos vetores e listas, incluindo cópias dos bloqueios, da oferta, da mão e do histórico. Depois, o RMI serializa esse objeto para o cliente. Alterar uma resposta recebida não modifica a partida nem expõe a mão do oponente. Os vetores pertencem à resposta enviada ao cliente. As listas de cartas e de histórico são imutáveis.
+`obterEstado` cria novos vetores e listas, incluindo cópias dos bloqueios, da mão e do histórico. Depois, o RMI serializa esse objeto para o cliente. Alterar uma resposta recebida não modifica a partida nem expõe a mão do oponente. Os vetores pertencem à resposta enviada ao cliente. As listas de cartas e de histórico são imutáveis.
 
 Os clientes usam polling para atualizar a apresentação. Logo, podem mostrar temporariamente uma versão anterior enquanto uma resposta ainda não chegou; a próxima ação é sempre revalidada contra o estado corrente no servidor.
 
 ### 4.6. Evidências de validação e alcance das garantias
 
-A suíte `tests/server/RegrasTest.java` foi executada com **355 verificações aprovadas**, cobrindo regras, autenticação, isolamento de snapshots, efeitos temporários, timeout, abandono e revanche. Na integração RMI, duas threads enviam jogadas concorrentes pelo stub para um turno comum: o teste verifica que apenas uma é aceita e que somente um turno é contabilizado. Outro cenário verifica a execução do scheduler sem consultas de clientes.
+A suíte `tests/server/RegrasTest.java` foi executada com **362 verificações aprovadas**, cobrindo regras, autenticação, isolamento de snapshots, efeitos temporários, timeout, abandono e revanche. Na integração RMI, duas threads enviam jogadas concorrentes pelo stub para um turno comum: o teste verifica que apenas uma é aceita e que somente um turno é contabilizado. Outro cenário verifica a execução do scheduler sem consultas de clientes.
 
 O teste `tests/client/GuiTest.java` também foi aprovado com dois clientes Swing e servidor RMI real, exercitando seleção, jogadas, resultado, revanche, reconexão e aplicação de carta. O [roteiro de validação](implementacao-e-testes.md) registra também o teste dos clientes de terminal.
 

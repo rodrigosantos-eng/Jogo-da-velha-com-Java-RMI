@@ -24,7 +24,7 @@ A quarta colocação remove a peça mais antiga somente quando há mais de três
 
 O servidor decide legalidade, fases, sorteios, reserva, expiração de efeitos e resultado. O servidor calcula a vitória e o tempo a partir das ações recebidas. Chamadas concorrentes e a atualização periódica de tempo usam o mesmo monitor de sincronização.
 
-Cada operação exige um token de sessão imprevisível. `obterEstado` devolve apenas a oferta/mão do solicitante, quantidade de cartas do oponente e histórico de cartas reveladas; não há endpoint público que entregue as duas mãos. Snapshots são cópias e não alteram o motor. O heartbeat vem do polling automático dos dois clientes, mesmo enquanto o terminal espera entrada.
+Cada operação exige um token de sessão imprevisível. `obterEstado` devolve apenas a quantidade de cartas fechadas antes da escolha e a mão do solicitante após confirmar, quantidade de cartas do oponente e histórico de cartas reveladas; não há endpoint público que entregue as duas mãos. Snapshots são cópias e não alteram o motor. O heartbeat vem do polling automático dos dois clientes, mesmo enquanto o terminal espera entrada.
 
 O timeout é processado antes de uma ação recebida fora do prazo; uma ação inválida ou o início da dupla não reinicia o relógio. O consumo da reserva é o excesso sobre os 8 s, inclusive ao usar cartas. O scheduler mantém o jogo avançando mesmo sem chamadas remotas; a linha do tempo é processada na ordem de prazos de jogada e abandono.
 
@@ -44,10 +44,10 @@ java -cp build client.GuiTest
 
 ## Roteiro manual
 
-1. Compile e abra um servidor e duas GUIs conforme o README. Cada jogador deve ver sua própria oferta de quatro cartas e não a oferta do outro. Clique em duas cartas em cada janela, confira a contagem 2/2 e confirme; só então o relógio começa.
+1. Compile e abra um servidor e duas GUIs conforme o README. Cada jogador deve ver quatro versos numerados sem nomes. O guia apresenta as sete habilidades sem indicar o sorteio. Clique em duas cartas em cada janela, confira a contagem 2/2 e confirme. Só as duas selecionadas são reveladas, na ordem sorteada. Após a revelação, o relógio começa.
 2. Para conferir vitória/revanche: quem começar joga 0, o outro 3, primeiro 1, outro 4, primeiro 2. Ambos veem o vencedor. Clique em **Pedir revanche** em uma janela e em **Aceitar revanche** na outra; há nova seleção e o perdedor começa.
 3. Para conferir envelhecimento, em nova rodada faça a sequência de casas **0, 1, 2, 3, 7, 8**, alternando conforme o turno sorteado. Não importa se X ou O começou. Cada jogador terá três peças e sua primeira carta disponível. O primeiro joga 4: sua peça em 0 desaparece, 2 passa a idade 1 e 4 a idade 3.
-4. Para conferir cartas, use revanches e selecione a carta desejada quando aparecer na oferta e confira em qual posição ela saiu (cada oferta contém quatro dos sete tipos). Recrie a abertura do passo 3 antes de cada cenário:
+4. Para conferir cartas, use revanches e escolha dois versos e, depois da confirmação, confira se a habilidade desejada foi revelada. Recrie a abertura do passo 3 antes de cada cenário:
    - Recuo: escolha uma peça própria e uma casa vazia sem bloqueio. Confira se a idade acompanhou a peça.
    - Renovar: escolha uma peça própria e confirme que ela ganha a idade mais alta sem mudar de casa.
    - Remover: no turno seguinte à sequência inicial, apague a peça adversária de 1; a casa fica livre, a mão diminui e o adversário vê o evento. Ele pode colocar em 6 sem perder a peça de 3, pois sua fila estava com duas.
@@ -64,7 +64,7 @@ Para testes determinísticos de cartas específicas, limite de 60 turnos e timeo
 ## Resultado da validação
 
 - Compilação dos fontes e testes com OpenJDK 21.0.13.1, UTF-8 e `-Xlint:all` concluída sem avisos.
-- `server.RegrasTest` passou com **355 verificações**, incluindo seleção privada, ordem e recarga das cartas, envelhecimento, sete cartas, relógio com avanço simulado, abandono, empate, revanche, concorrência por RMI e scheduler.
+- `server.RegrasTest` passou com **362 verificações**, incluindo seleção privada, ordem e recarga das cartas, envelhecimento, sete cartas, relógio com avanço simulado, abandono, empate, revanche, concorrência por RMI e scheduler.
 - `client.GuiTest` passou sob Xvfb com dois clientes Swing, seleção, vitória, revanche, reconexão e efeito de carta visível ao adversário.
 - Uma validação de processo separado executou `server.ServidorJogo` e dois clientes de terminal. Ambos escolheram cartas, completaram a abertura e receberam o histórico público de uma carta usada. A reconexão de um cliente manteve sua sessão e o histórico.
 - O aviso sonoro depende da sessão gráfica ou do terminal. A percepção do áudio e a conectividade entre computadores na LAN ficam no roteiro de validação manual.

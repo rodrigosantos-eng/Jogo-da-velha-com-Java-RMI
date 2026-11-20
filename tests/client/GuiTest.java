@@ -1,7 +1,6 @@
 package client;
 
 import interfaces.Carta;
-import interfaces.EstadoJogo;
 import interfaces.EstadoJogo.Fase;
 import interfaces.IJogo;
 import interfaces.Sessao;
@@ -30,9 +29,12 @@ public final class GuiTest {
             ClienteJogoGUI o = entrar("Jogador O");
             String tokenX = edt(() -> campo(x, "sessao", Sessao.class).token());
             String tokenO = edt(() -> campo(o, "sessao", Sessao.class).token());
-            esperar(() -> edt(() -> botoesCartas(x).size() == 4), "Oferta antes da seleção");
+            esperar(() -> edt(() -> campo(x, "cartasFechadas", JButton[].class)[3].isShowing()), "Oferta antes da seleção");
             edt(() -> {
-                var oferta = botoesCartas(x).values().stream().toList();
+                var oferta = List.of(campo(x, "cartasFechadas", JButton[].class));
+                if (!botoesCartas(x).isEmpty() || !oferta.getFirst().getText().contains("Carta 1")) {
+                    throw new AssertionError("A seleção mostra somente versos numerados");
+                }
                 oferta.get(0).doClick();
                 verificarSemAcao(x, "Uma carta não pode ser confirmada");
                 oferta.get(1).doClick();
@@ -92,8 +94,8 @@ public final class GuiTest {
                 var botao = SwingUtilities.convertRectangle(confirmar.getParent(), confirmar.getBounds(), janela.getViewport());
                 return botao.x >= guia.x + guia.width;
             }), "Painel de cartas retorna à lateral ao ampliar");
-            escolher(x, List.of());
-            escolher(o, List.of());
+            escolher(x);
+            escolher(o);
 
             ClienteJogoGUI primeiro = remoto.obterEstado(tokenX).turno() == 1 ? x : o;
             ClienteJogoGUI segundo = primeiro == x ? o : x;
@@ -136,14 +138,11 @@ public final class GuiTest {
             ClienteJogoGUI abreRevanche = segundo == x ? reconectado : o;
             ClienteJogoGUI outro = abreRevanche == o ? reconectado : o;
             String tokenInicial = abreRevanche == o ? tokenO : tokenX;
-            EstadoJogo selecao = remoto.obterEstado(tokenInicial);
-            List<Carta> candidatas = selecao.oferta().stream()
-                    .filter(carta -> carta != Carta.JOGADA_DUPLA && carta != Carta.TROCA).limit(2).toList();
-            escolher(abreRevanche, candidatas);
+            escolher(abreRevanche);
             esperar(() -> edt(() -> campo(abreRevanche, "dicaCartas", JLabel.class).getText().contains("Ordem sorteada")),
                     "Ordem sorteada revelada antes da partida");
             Carta escolha = remoto.obterEstado(tokenInicial).mao().getFirst();
-            escolher(outro, List.of());
+            escolher(outro);
             esperar(() -> remoto.obterEstado(tokenX).fase() == Fase.JOGANDO, "Revanche começou");
             for (int casa : new int[]{0, 1, 2, 3, 7, 8}) {
                 jogar(casa == 0 || casa == 2 || casa == 7 ? abreRevanche : outro, casa);
@@ -152,26 +151,26 @@ public final class GuiTest {
                     .getText().equals("Carta disponível")), "Destaque da carta disponível");
             String tokenOutro = abreRevanche == o ? tokenX : tokenO;
             if (remoto.obterEstado(tokenOutro).mao().size() != 2) throw new AssertionError("Mão do adversário");
-            clicar(edt(() -> botoesCartas(abreRevanche).get(escolha)), "Carta liberada no painel");
             int alvo = switch (escolha) {
                 case REMOVER -> 1;
-                case BLOQUEIO -> 4;
+                case BLOQUEIO, JOGADA_DUPLA -> 4;
                 default -> 0;
             };
-            edt(() -> {
-                if (!campo(abreRevanche, "instrucao", JLabel.class).getText().contains("clique")
-                        || !campo(abreRevanche, "cancelar", JButton.class).isVisible()) {
-                    throw new AssertionError("Seleção de alvo contextual e cancelável");
+            clicar(edt(() -> botoesCartas(abreRevanche).get(escolha)), "Carta liberada no painel");
+            if (escolha != Carta.JOGADA_DUPLA) {
+                clicar(campo(abreRevanche, "cancelar", JButton.class), "Cancelar o uso sem gastar carta");
+                if (remoto.obterEstado(tokenInicial).mao().size() != 2) {
+                    throw new AssertionError("O cancelamento deve preservar a carta");
                 }
-                return null;
-            });
-            clicar(campo(abreRevanche, "cancelar", JButton.class), "Cancelar o uso sem gastar carta");
-            if (remoto.obterEstado(tokenInicial).mao().size() != 2) {
-                throw new AssertionError("O cancelamento deve preservar a carta");
+                clicar(edt(() -> botoesCartas(abreRevanche).get(escolha)), "Selecionar carta novamente");
             }
-            clicar(edt(() -> botoesCartas(abreRevanche).get(escolha)), "Selecionar carta novamente");
             jogar(abreRevanche, alvo);
-            if (escolha == Carta.RECUO) jogar(abreRevanche, 4);
+            switch (escolha) {
+                case RECUO -> jogar(abreRevanche, 4);
+                case TROCA -> jogar(abreRevanche, 3);
+                case JOGADA_DUPLA -> jogar(abreRevanche, 6);
+                default -> { }
+            }
             esperar(() -> edt(() -> campo(outro, "historico", JTextArea.class).getText()
                     .contains(ClienteJogoGUI.nomeCarta(escolha))), "Carta aplicada e revelada ao adversário");
             esperar(() -> edt(() -> campo(abreRevanche, "dicaCartas", JLabel.class)
@@ -183,7 +182,8 @@ public final class GuiTest {
                 case RECUO -> finalDaAcao.tabuleiro()[0] == '-' && finalDaAcao.idades()[4] == 1;
                 case RENOVAR -> finalDaAcao.idades()[0] == 3;
                 case ESCUDO -> finalDaAcao.escudos()[0] == 3;
-                default -> false;
+                case TROCA -> finalDaAcao.idades()[3] == 1 && finalDaAcao.idades()[0] == 2;
+                case JOGADA_DUPLA -> finalDaAcao.idades()[4] == 2 && finalDaAcao.idades()[6] == 3;
             };
             if (finalDaAcao.cartasAdversarias() != 1 || !aplicado) {
                 throw new AssertionError("Efeito da carta e contagem pública");
@@ -195,7 +195,7 @@ public final class GuiTest {
                 }
                 return null;
             });
-            jogar(abreRevanche, 6);
+            jogar(abreRevanche, escolha == Carta.JOGADA_DUPLA ? 0 : 6);
             jogar(outro, 1);
             esperar(() -> edt(() -> botoesCartas(abreRevanche).values().stream().anyMatch(JButton::isEnabled)),
                     "Segunda carta disponível após um turno próprio");
@@ -262,20 +262,17 @@ public final class GuiTest {
         }
     }
 
-    private static void escolher(ClienteJogoGUI gui, List<Carta> preferidas) throws Exception {
+    private static void escolher(ClienteJogoGUI gui) throws Exception {
         var confirmar = campo(gui, "confirmar", JButton.class);
         esperar(() -> edt(() -> {
-            var botoes = botoesCartas(gui);
-            if (!confirmar.isShowing() || botoes.size() != 4) return false;
-            Carta primeira = preferidas.isEmpty() ? botoes.keySet().iterator().next() : preferidas.getFirst();
-            Carta segunda = preferidas.size() == 2 ? preferidas.get(1)
-                    : botoes.keySet().stream().filter(carta -> carta != primeira).findFirst().orElseThrow();
-            botoes.get(primeira).doClick();
-            botoes.get(segunda).doClick();
+            var botoes = campo(gui, "cartasFechadas", JButton[].class);
+            if (!confirmar.isShowing() || !botoes[0].isEnabled()) return false;
+            botoes[0].doClick();
+            botoes[1].doClick();
             if (!confirmar.isEnabled()) return false;
             confirmar.doClick();
             return true;
-        }), "Confirmar cartas");
+        }), "Confirmar cartas fechadas");
     }
 
     @SuppressWarnings("unchecked")

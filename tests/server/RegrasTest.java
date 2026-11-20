@@ -48,6 +48,7 @@ public final class RegrasTest {
         final String primeiro;
         final String segundo;
         long agora;
+        long deslocamento;
 
         Cenario(long seed) {
             this(new Random(seed) {
@@ -56,7 +57,7 @@ public final class RegrasTest {
         }
 
         Cenario(Random sorteio) {
-            partida = new Partida(() -> agora, sorteio);
+            partida = new Partida(() -> agora + deslocamento, sorteio);
             x = partida.conectar("X", null);
             o = partida.conectar("O", null);
             primeiro = partida.obterEstado(x.token()).turno() == 1 ? x.token() : o.token();
@@ -88,25 +89,47 @@ public final class RegrasTest {
         Cenario c = cenarioComOfertas(primeiro, segundo);
         escolher(c.partida, c.primeiro, primeiro);
         escolher(c.partida, c.segundo, segundo);
-        verificar(c.estado().fase() == Fase.JOGANDO, "Partida após a seleção dos dois");
+        iniciarAposRevelacao(c);
         return c;
+    }
+
+    private static void iniciarAposRevelacao(Cenario c) {
+        c.deslocamento = Partida.REVELACAO_MS;
+        verificar(c.estado().fase() == Fase.JOGANDO, "Partida começa depois da revelação");
+        c.outroEstado();
+    }
+
+    // As escolhas determinísticas dos cenários consultam apenas a preparação interna do motor.
+    @SuppressWarnings("unchecked")
+    private static List<Carta> oferta(Partida partida, String token) {
+        try {
+            var jogadores = Partida.class.getDeclaredField("jogadores");
+            jogadores.setAccessible(true);
+            Object jogador = ((Object[]) jogadores.get(partida))[partida.obterEstado(token).jogadorId()];
+            var oferta = jogador.getClass().getDeclaredField("oferta");
+            oferta.setAccessible(true);
+            return (List<Carta>) oferta.get(jogador);
+        } catch (ReflectiveOperationException erro) {
+            throw new AssertionError(erro);
+        }
     }
 
     private static Cenario cenarioComOfertas(List<Carta> primeiro, List<Carta> segundo) {
         for (int seed = 0; seed < 100; seed++) {
             Cenario c = new Cenario(seed);
-            if (c.estado().oferta().containsAll(primeiro) && c.outroEstado().oferta().containsAll(segundo)) return c;
+            if (oferta(c.partida, c.primeiro).containsAll(primeiro) && oferta(c.partida, c.segundo).containsAll(segundo)) return c;
         }
         throw new AssertionError("Nenhum sorteio compatível");
     }
 
     private static void escolher(Partida partida, String token, List<Carta> obrigatorias) {
         var cartas = new java.util.ArrayList<>(obrigatorias);
-        for (Carta carta : partida.obterEstado(token).oferta()) {
+        for (Carta carta : oferta(partida, token)) {
             if (cartas.size() == 2) break;
             if (!cartas.contains(carta)) cartas.add(carta);
         }
-        verificar(partida.escolherCartas(token, cartas.get(0), cartas.get(1)), "Seleção válida");
+        verificar(partida.escolherCartas(token, oferta(partida, token).indexOf(cartas.get(0)) + 1,
+                oferta(partida, token).indexOf(cartas.get(1)) + 1), "Seleção válida");
     }
 
     private static void selecaoEPrivacidade() {
@@ -115,15 +138,18 @@ public final class RegrasTest {
         verificar(espera.obterEstado(so.token()).fase() == Fase.ESPERA, "Espera por dois jogadores");
         verificar(!espera.realizarJogada(so.token(), 0), "Sem jogada com um jogador");
         Cenario c = cenarioComOfertas(List.of(), List.of());
-        var oferta = c.estado().oferta();
+        var oferta = oferta(c.partida, c.primeiro);
         verificar(new HashSet<>(oferta).size() == 4 && c.estado().fase() == Fase.ESCOLHA, "Oferta com quatro cartas distintas");
         verificar(c.estado().restanteMs() == 0, "Relógio parado durante a seleção");
-        verificar(!c.partida.escolherCartas(c.primeiro, oferta.get(0), oferta.get(0)), "Seleção duplicada recusada");
-        verificar(!c.partida.escolherCartas(c.primeiro, null, oferta.get(0)), "Seleção nula recusada");
-        Carta ausente = Arrays.stream(Carta.values()).filter(carta -> !oferta.contains(carta)).findFirst().orElseThrow();
-        verificar(!c.partida.escolherCartas(c.primeiro, oferta.get(0), ausente), "Seleção fora da oferta recusada");
+        verificar(!c.partida.escolherCartas(c.primeiro, 1, 1), "Seleção duplicada recusada");
+        verificar(!c.partida.escolherCartas(c.primeiro, 0, 1), "Posição zero recusada");
+        verificar(!c.partida.escolherCartas(c.primeiro, 1, 5), "Posição fora da oferta recusada");
+        verificar(c.estado().quantidadeCartasFechadas() == 4 && c.estado().mao().isEmpty(),
+                "Antes da confirmação, o snapshot mostra apenas a quantidade");
+        c.partida.conectar(null, c.primeiro);
+        verificar(oferta.equals(oferta(c.partida, c.primeiro)), "Reconexão mantém as posições sorteadas");
         escolher(c.partida, c.primeiro, oferta.subList(0, 2));
-        verificar(!c.partida.escolherCartas(c.primeiro, oferta.get(2), oferta.get(3)), "Escolha confirmada não muda");
+        verificar(!c.partida.escolherCartas(c.primeiro, 3, 4), "Escolha confirmada não muda");
         var adversario = c.outroEstado();
         verificar(adversario.cartasAdversarias() == 2 && adversario.mao().isEmpty()
                 && adversario.historico().isEmpty() && adversario.fase() == Fase.ESCOLHA, "Escolha privada e início simultâneo");
@@ -139,8 +165,14 @@ public final class RegrasTest {
         } catch (IllegalStateException esperado) {
             verificacoes++;
         }
+        var maoConfirmada = c.estado().mao();
         verificar(c.partida.conectar(null, c.primeiro).token().equals(c.primeiro), "Reconexão preserva token");
+        verificar(c.estado().mao().equals(maoConfirmada) && c.estado().quantidadeCartasFechadas() == 0,
+                "Reconexão preserva a ordem revelada e mantém os descartes ocultos");
         escolher(c.partida, c.segundo, List.of());
+        verificar(c.estado().fase() == Fase.ESCOLHA && !c.partida.realizarJogada(c.primeiro, 0)
+                && c.estado().restanteMs() == 0, "A revelação antecede a primeira jogada");
+        iniciarAposRevelacao(c);
         verificar(c.estado().fase() == Fase.JOGANDO && c.estado().restanteMs() == 38_000, "Início com tempo mais reserva");
         Cenario outroSorteio = new Cenario(4096);
         verificar(c.estado().turno() != outroSorteio.estado().turno(), "Sorteio pode escolher X ou O para começar");
@@ -173,7 +205,7 @@ public final class RegrasTest {
         estado = c.estado();
         verificar(estado.rodada() == 2 && estado.turno() == 3 - vencedor && estado.fase() == Fase.ESCOLHA
                 && new String(estado.tabuleiro()).equals("---------") && estado.pedidosRevanche() == 0
-                && estado.mao().isEmpty() && estado.oferta().size() == 4 && estado.historico().isEmpty()
+                && estado.mao().isEmpty() && estado.quantidadeCartasFechadas() == 4 && estado.historico().isEmpty()
                 && estado.reservasMs()[1] == 30_000 && estado.reservasMs()[2] == 30_000, "Revanche restaura estado; perdedor começa");
     }
 
@@ -200,7 +232,7 @@ public final class RegrasTest {
             var c = new Cenario(new Random(21) {
                 @Override public boolean nextBoolean() { return inverter; }
             });
-            var oferta = c.estado().oferta();
+            var oferta = oferta(c.partida, c.primeiro);
             verificar(oferta.size() == 4 && oferta.stream().distinct().count() == 4, "Quatro cartas distintas");
             escolher(c.partida, c.primeiro, oferta.subList(0, 2));
             verificar(c.estado().mao().equals(inverter ? List.of(oferta.get(1), oferta.get(0)) : oferta.subList(0, 2)),
@@ -426,7 +458,7 @@ public final class RegrasTest {
         var registry = LocateRegistry.createRegistry(1099);
         try (var servente = new JogoServant(0, () -> {
             long instante = tempo.get();
-            if (instante > 0 && Thread.currentThread().getName().equals("relogio-partida")) ticks.countDown();
+            if (instante > Partida.REVELACAO_MS && Thread.currentThread().getName().equals("relogio-partida")) ticks.countDown();
             return instante;
         }, new Random(2))) {
             registry.rebind("JogoService", servente);
@@ -434,9 +466,10 @@ public final class RegrasTest {
             var x = remoto.conectar("X", null);
             var o = remoto.conectar("O", null);
             for (var sessao : List.of(x, o)) {
-                var oferta = remoto.obterEstado(sessao.token()).oferta();
-                verificar(remoto.escolherCartas(sessao.token(), oferta.get(0), oferta.get(1)), "Seleção via RMI");
+                verificar(remoto.obterEstado(sessao.token()).quantidadeCartasFechadas() == 4, "Oferta fechada via RMI");
+                verificar(remoto.escolherCartas(sessao.token(), 1, 2), "Seleção via RMI");
             }
+            tempo.set(Partida.REVELACAO_MS);
             var primeiro = remoto.obterEstado(x.token()).turno() == 1 ? x : o;
             var pool = Executors.newFixedThreadPool(2);
             try {
@@ -461,7 +494,7 @@ public final class RegrasTest {
             var outroSnapshot = remoto.obterEstado(primeiro.token());
             verificar(!new String(outroSnapshot.tabuleiro()).equals("---------")
                     && outroSnapshot.reservasMs()[primeiro.jogadorId()] == 30_000, "Snapshots RMI são independentes");
-            tempo.set(38_000);
+            tempo.set(Partida.REVELACAO_MS + 38_000);
             verificar(ticks.await(3, TimeUnit.SECONDS), "Scheduler avança sem consultas");
             verificar(remoto.obterEstado(primeiro.token()).turnos()[3 - primeiro.jogadorId()] == 1, "Timeout via scheduler");
         } finally {
