@@ -32,6 +32,8 @@ java -cp build client.ClienteJogoGUI
 java -cp build client.ClienteJogoGUI
 ```
 
+Em janelas estreitas, os painéis ficam empilhados e a rolagem vertical dá acesso a todos os controles.
+
 Na interface gráfica:
 
 1. Informe o nome. Quando ambos entrarem, explore as cinco habilidades no guia e clique em **Rever efeito** para repetir uma demonstração, clique nas duas cartas na ordem em que quer usá-las e pressione **Confirmar · 2/2**. Clique novamente em uma carta marcada para trocá-la antes de confirmar.

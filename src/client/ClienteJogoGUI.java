@@ -30,6 +30,9 @@ public final class ClienteJogoGUI extends JFrame {
     private final JLabel status = rotulo("Conectando…", 24, Font.BOLD, TEXTO);
     private final JLabel instrucao = rotulo(VAZIO, 13, Font.PLAIN, SECUNDARIO);
     private final JLabel relogio = rotulo("—", 36, Font.BOLD, TEXTO);
+    private final JPanel painelTempo = painel(13);
+    private final Component espacoTempo = Box.createVerticalStrut(9);
+    private final JLabel relogioCompacto = rotulo(VAZIO, 14, Font.BOLD, TEXTO);
     private final JLabel donoRelogio = rotulo("Tempo do turno", 12, Font.BOLD, SECUNDARIO);
     private final JLabel[] nomes = {
         rotulo(VAZIO, 14, Font.BOLD, X), rotulo(VAZIO, 14, Font.BOLD, O)
@@ -81,17 +84,42 @@ public final class ClienteJogoGUI extends JFrame {
         this.nome = nome;
         this.reconexao = reconexao;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        JPanel conteudo = new JPanel(new BorderLayout(0, 14));
+        JPanel conteudo = new PainelRedimensionavel();
         conteudo.setBackground(FUNDO);
         conteudo.setBorder(new EmptyBorder(18, 22, 18, 22));
-        setContentPane(conteudo);
+        JScrollPane janela = new JScrollPane(conteudo, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        janela.setBorder(null);
+        janela.getViewport().setBackground(FUNDO);
+        setContentPane(janela);
         conteudo.add(montarCabecalho(), BorderLayout.NORTH);
 
-        JPanel area = new JPanel(new BorderLayout(12, 0));
+        JPanel area = new JPanel(new BorderLayout(12, 12));
         area.setOpaque(false);
-        area.add(montarTabuleiro(), BorderLayout.CENTER);
-        area.add(montarLateral(), BorderLayout.EAST);
+        JPanel tabuleiro = montarTabuleiro();
+        JPanel lateral = montarLateral();
+        area.add(tabuleiro, BorderLayout.CENTER);
+        area.add(lateral, BorderLayout.EAST);
         conteudo.add(area, BorderLayout.CENTER);
+
+        janela.getViewport().addComponentListener(new java.awt.event.ComponentAdapter() {
+            private boolean compacto;
+
+            @Override public void componentResized(java.awt.event.ComponentEvent e) {
+                boolean novo = janela.getWidth() < 780;
+                if (novo == compacto) return;
+                compacto = novo;
+                area.remove(lateral);
+                area.add(lateral, compacto ? BorderLayout.SOUTH : BorderLayout.EAST);
+                jogador.setVisible(!compacto);
+                relogioCompacto.setVisible(compacto);
+                painelTempo.setVisible(!compacto);
+                espacoTempo.setVisible(!compacto);
+                introducao.compactar(compacto);
+                conteudo.revalidate();
+                conteudo.repaint();
+            }
+        });
 
         addWindowListener(new WindowAdapter() {
             @Override public void windowClosed(WindowEvent e) {
@@ -102,9 +130,28 @@ public final class ClienteJogoGUI extends JFrame {
         getRootPane().registerKeyboardAction(e -> cancelar.doClick(0),
                 KeyStroke.getKeyStroke("ESCAPE"), JComponent.WHEN_IN_FOCUSED_WINDOW);
         atualizarControles();
-        setMinimumSize(new Dimension(820, 630));
-        setSize(960, 690);
+        setMinimumSize(new Dimension(440, 400));
+        Rectangle tela = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        setSize(Math.min(960, tela.width), Math.min(690, tela.height));
         setLocationByPlatform(true);
+    }
+
+    private static final class PainelRedimensionavel extends JPanel implements Scrollable {
+        private static final long serialVersionUID = 1L;
+
+        PainelRedimensionavel() {
+            super(new BorderLayout(0, 14));
+        }
+
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() {
+            return getParent() instanceof JViewport viewport && getPreferredSize().height <= viewport.getHeight();
+        }
+        @Override public int getScrollableUnitIncrement(Rectangle area, int eixo, int direcao) { return 20; }
+        @Override public int getScrollableBlockIncrement(Rectangle area, int eixo, int direcao) {
+            return Math.max(20, area.height - 20);
+        }
     }
 
     private JPanel montarCabecalho() {
@@ -139,6 +186,8 @@ public final class ClienteJogoGUI extends JFrame {
         topo.add(status);
         topo.add(Box.createVerticalStrut(4));
         topo.add(instrucao);
+        relogioCompacto.setVisible(false);
+        topo.add(relogioCompacto);
         topo.add(Box.createVerticalStrut(12));
         painel.add(topo, BorderLayout.NORTH);
 
@@ -172,17 +221,25 @@ public final class ClienteJogoGUI extends JFrame {
     }
 
     private JPanel montarLateral() {
-        JPanel lateral = coluna();
-        lateral.setPreferredSize(new Dimension(300, 540));
-        JPanel tempo = painel(13);
+        JPanel lateral = new JPanel() {
+            private static final long serialVersionUID = 1L;
+            @Override public Dimension getPreferredSize() {
+                Dimension tamanho = super.getPreferredSize();
+                tamanho.width = 300;
+                return tamanho;
+            }
+        };
+        lateral.setOpaque(false);
+        lateral.setLayout(new BoxLayout(lateral, BoxLayout.Y_AXIS));
+
         JPanel dadosTempo = coluna();
         dadosTempo.add(donoRelogio);
         dadosTempo.add(relogio);
 
-        tempo.add(dadosTempo);
-        tempo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 115));
-        lateral.add(tempo);
-        lateral.add(Box.createVerticalStrut(9));
+        painelTempo.add(dadosTempo);
+        painelTempo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 115));
+        lateral.add(painelTempo);
+        lateral.add(espacoTempo);
 
         JPanel painelCartas = painel(13);
         JPanel cabecalhoCartas = coluna();
@@ -291,6 +348,8 @@ public final class ClienteJogoGUI extends JFrame {
                 : jogando ? "Tempo do turno de " + Apresentacao.jogador(novo.turno()) : "Tempo do turno");
         relogio.setText(jogando ? Apresentacao.segundos(novo.restanteMs()) + " s" : "—");
         relogio.setForeground(urgente ? ALERTA : TEXTO);
+        relogioCompacto.setText(jogando ? donoRelogio.getText() + " · " + relogio.getText() : VAZIO);
+        relogioCompacto.setForeground(urgente ? ALERTA : TEXTO);
         mostrarPerfis(novo);
         progressoCartas.mostrar(novo);
         String turnoId = novo.rodada() + "/" + (novo.turnos()[1] + novo.turnos()[2]);
@@ -315,6 +374,7 @@ public final class ClienteJogoGUI extends JFrame {
             if (tamanho > 16) nome = nome.substring(0, nome.offsetByCodePoints(0, 16)) + "…";
             String identificacao = id == novo.jogadorId() ? " · Você" : "";
             nomes[i].setText(marca + " · " + nome + identificacao);
+            nomes[i].setToolTipText(marca + " · " + perfil.nome() + identificacao);
             String dados = switch (novo.fase()) {
                 case ESPERA -> "Na sala";
                 case ESCOLHA -> perfil.pronto() ? "Escolha confirmada" : "Escolhendo cartas";

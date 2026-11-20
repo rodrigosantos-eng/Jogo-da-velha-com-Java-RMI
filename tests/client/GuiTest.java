@@ -65,6 +65,33 @@ public final class GuiTest {
                 if (anterior.equals(rotulo.getText())) throw new AssertionError("Navegação entre habilidades");
                 return null;
             });
+            edt(() -> {
+                x.setSize(440, 400);
+                return null;
+            });
+            esperar(() -> edt(() -> {
+                var janela = (JScrollPane) x.getContentPane();
+                var confirmar = campo(x, "confirmar", JButton.class);
+                var intro = campo(x, "introducao", JPanel.class);
+                var viewport = janela.getViewport();
+                var guia = SwingUtilities.convertRectangle(intro.getParent(), intro.getBounds(), viewport.getView());
+                var botao = SwingUtilities.convertRectangle(confirmar.getParent(), confirmar.getBounds(), viewport.getView());
+                if (!janela.getVerticalScrollBar().isVisible() || botao.y <= guia.y + guia.height) return false;
+                confirmar.scrollRectToVisible(new java.awt.Rectangle(confirmar.getSize()));
+                return viewport.getViewRect().contains(botao);
+            }), "Janela compacta empilha os painéis e permite alcançar a confirmação");
+            edt(() -> {
+                x.setSize(960, 690);
+                return null;
+            });
+            esperar(() -> edt(() -> {
+                var janela = (JScrollPane) x.getContentPane();
+                var confirmar = campo(x, "confirmar", JButton.class);
+                var intro = campo(x, "introducao", JPanel.class);
+                var guia = SwingUtilities.convertRectangle(intro.getParent(), intro.getBounds(), janela.getViewport());
+                var botao = SwingUtilities.convertRectangle(confirmar.getParent(), confirmar.getBounds(), janela.getViewport());
+                return botao.x >= guia.x + guia.width;
+            }), "Painel de cartas retorna à lateral ao ampliar");
             escolher(x, null);
             escolher(o, null);
 

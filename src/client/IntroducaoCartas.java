@@ -15,6 +15,7 @@ final class IntroducaoCartas extends JPanel {
     private final JLabel titulo = rotulo("", 26, Font.BOLD, TEXTO);
     private final JLabel efeito = rotulo("", 14, Font.PLAIN, SECUNDARIO);
     private final JPanel ficha = new JPanel(new BorderLayout(12, 0));
+    private final Botao seguinte = new Botao("Próxima habilidade", true);
     private final DemonstracaoCarta demo = new DemonstracaoCarta();
     private final Timer transicao = new Timer(16, e -> animar());
     private long inicio;
@@ -44,7 +45,6 @@ final class IntroducaoCartas extends JPanel {
         JPanel navegacao = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         navegacao.setOpaque(false);
         Botao anterior = new Botao("Anterior", false);
-        Botao seguinte = new Botao("Próxima habilidade", true);
         seguinte.setName("proximaHabilidade");
         anterior.addActionListener(e -> exibir(Math.floorMod(indice - 1, cartas.length)));
         seguinte.addActionListener(e -> exibir((indice + 1) % cartas.length));
@@ -55,6 +55,11 @@ final class IntroducaoCartas extends JPanel {
         navegacao.add(repetir);
         navegacao.add(seguinte);
         add(navegacao, BorderLayout.SOUTH);
+    }
+
+    void compactar(boolean compacto) {
+        demo.setPreferredSize(new Dimension(compacto ? 92 : 128, 128));
+        seguinte.setText(compacto ? "Próxima" : "Próxima habilidade");
     }
 
     void preparar(List<Carta> novaOferta) {
