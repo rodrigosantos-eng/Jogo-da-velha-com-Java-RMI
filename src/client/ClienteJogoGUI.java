@@ -51,7 +51,12 @@ public final class ClienteJogoGUI extends JFrame {
     private final Botao voltarAoSorteio = new Botao("Voltar ao sorteio", true);
     private final Botao cancelar = new Botao("Cancelar uso da carta", false);
     private final Botao revanche = new Botao("Pedir revanche", true);
-    private final Botao tentarEntrar = new Botao("Tentar novamente", true);
+    private final Botao tentarConexao = new Botao("Tentar novamente", false);
+    private final JPanel telas = new JPanel(new CardLayout());
+    private final EntradaJogo entrada;
+    private final JPanel resumoResultado = coluna();
+    private final JLabel resultadoTitulo = rotulo("", 26, Font.BOLD, TEXTO);
+    private final JLabel motivoResultado = rotulo("", 13, Font.PLAIN, SECUNDARIO);
     private final JPanel listaCartas = new JPanel(new GridLayout(0, 1, 0, 7));
     private final EnumMap<Carta, Botao> botoesCartas = new EnumMap<>(Carta.class);
     private final transient List<Integer> escolhidas = new ArrayList<>(2);
@@ -62,9 +67,7 @@ public final class ClienteJogoGUI extends JFrame {
     private final JPanel atividade = painel(13);
     private final JTextArea historico = new JTextArea(3, 20);
     private final Timer polling = new Timer(250, e -> consultar());
-    private final String host;
-    private final String nome;
-    private final String reconexao;
+    private String host;
 
     private transient IJogo jogo;
     private Sessao sessao;
@@ -81,11 +84,10 @@ public final class ClienteJogoGUI extends JFrame {
     private int origemCarta = -1;
     private int casaEmPrevia = -1;
 
-    private ClienteJogoGUI(String host, String nome, String reconexao) {
+    private ClienteJogoGUI(String host, String reconexao) {
         super("Jogo da Velha");
         this.host = host;
-        this.nome = nome;
-        this.reconexao = reconexao;
+        entrada = new EntradaJogo(host, reconexao, this::conectar);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         JPanel conteudo = new PainelRedimensionavel();
         conteudo.setBackground(FUNDO);
@@ -97,7 +99,9 @@ public final class ClienteJogoGUI extends JFrame {
         JPanel raiz = new JPanel(new BorderLayout());
         raiz.add(faixaPartida, BorderLayout.NORTH);
         raiz.add(janela, BorderLayout.CENTER);
-        setContentPane(raiz);
+        telas.add(entrada, "entrada");
+        telas.add(raiz, "partida");
+        setContentPane(telas);
         conteudo.add(montarCabecalho(), BorderLayout.NORTH);
 
         JPanel area = new JPanel(new BorderLayout(12, 12));
@@ -191,6 +195,13 @@ public final class ClienteJogoGUI extends JFrame {
         topo.add(status);
         topo.add(Box.createVerticalStrut(4));
         topo.add(instrucao);
+        resumoResultado.add(resultadoTitulo);
+        resumoResultado.add(motivoResultado);
+        resumoResultado.add(Box.createVerticalStrut(7));
+        resumoResultado.add(revanche);
+        topo.add(resumoResultado);
+        topo.add(tentarConexao);
+        tentarConexao.addActionListener(e -> consultar());
         topo.add(Box.createVerticalStrut(12));
         painel.add(topo, BorderLayout.NORTH);
 
@@ -238,17 +249,10 @@ public final class ClienteJogoGUI extends JFrame {
         sorteio.leitura.addActionListener(e -> acao(() -> jogo.confirmarLeitura(sessao.token()), false));
         painel.add(centro, BorderLayout.CENTER);
 
-        JPanel rodape = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        rodape.setOpaque(false);
-        rodape.setBorder(new EmptyBorder(10, 0, 0, 0));
-        rodape.add(revanche);
-        rodape.add(tentarEntrar);
         revanche.addActionListener(e -> acao(() -> jogo.solicitarReinicio(sessao.token()), true));
-        tentarEntrar.addActionListener(e -> conectar());
         JPanel base = coluna();
         base.add(Box.createVerticalStrut(9));
         base.add(rotulo("Até 3 peças por jogador. Ao colocar a 4ª, a mais antiga sai.", 12, Font.PLAIN, SECUNDARIO));
-        base.add(rodape);
         painel.add(base, BorderLayout.SOUTH);
         return painel;
     }
@@ -321,12 +325,15 @@ public final class ClienteJogoGUI extends JFrame {
                 JOptionPane.PLAIN_MESSAGE, null, opcoes, opcoes[0]) == 0) token.copy();
     }
 
-    private void conectar() {
+    private void conectar(EntradaJogo.Dados entradaPartida) {
         remoto(() -> {
-            jogo = (IJogo) LocateRegistry.getRegistry(host, 1099).lookup("JogoService");
-            return jogo.conectar(nome, reconexao);
+            jogo = (IJogo) LocateRegistry.getRegistry(entradaPartida.servidor(), 1099).lookup("JogoService");
+            return jogo.conectar(entradaPartida.nome(), entradaPartida.token());
         }, dados -> {
+            host = entradaPartida.servidor();
             sessao = dados;
+            entrada.concluir();
+            ((CardLayout) telas.getLayout()).show(telas, "partida");
             jogador.setText("Você joga de  " + Apresentacao.jogador(sessao.jogadorId()));
             jogador.setForeground(sessao.jogadorId() == 1 ? X : O);
             polling.start();
@@ -524,12 +531,20 @@ public final class ClienteJogoGUI extends JFrame {
                 } catch (java.util.concurrent.ExecutionException erro) {
                     conectado = false;
                     aguardandoEstado = false;
-                    if (sessao == null) mensagemAcao = "Confira o servidor ou os dados da sessão e tente de novo.";
+                    if (sessao == null) entrada.falhou(descreverFalhaEntrada(erro.getCause()));
                 } finally {
                     atualizarControles();
                 }
             }
         }.execute();
+    }
+
+    private static String descreverFalhaEntrada(Throwable erro) {
+        for (Throwable causa = erro; causa != null; causa = causa.getCause()) {
+            if (causa instanceof SecurityException) return "Token inválido para este servidor.";
+            if (causa instanceof IllegalStateException) return "A partida já tem dois jogadores.";
+        }
+        return "Servidor indisponível. Confira o endereço.";
     }
 
     private void atualizarControles() {
@@ -569,10 +584,18 @@ public final class ClienteJogoGUI extends JFrame {
         cancelar.setVisible(cartaAtiva != null);
         cancelar.setEnabled(cartaAtiva != null && cartasAtivas);
         sessaoBotao.setEnabled(sessao != null);
-        tentarEntrar.setVisible(sessao == null && !ocupado && !mensagemAcao.isEmpty());
+        tentarConexao.setVisible(sessao != null && !conectado);
+        tentarConexao.setEnabled(!consultando && !ocupado);
+        resumoResultado.setVisible(terminou);
+        if (terminou) {
+            boolean ganhou = estado.vencedor() == estado.jogadorId();
+            resultadoTitulo.setText(estado.vencedor() == 0 ? "Empate" : ganhou ? "Vitória" : "Derrota");
+            resultadoTitulo.setForeground(estado.vencedor() == 0 ? TEXTO : ganhou ? X : O);
+            motivoResultado.setText(motivoDaPartida());
+        }
         revanche.setVisible(terminou);
         revanche.setEnabled(terminou && podeInteragir() && !estado.pediuRevanche());
-        revanche.setText(terminou && estado.pediuRevanche() ? "Pedido enviado"
+        revanche.setText(terminou && estado.pediuRevanche() ? "Aguardando adversário"
                 : terminou && estado.pedidosRevanche() > 0 ? "Aceitar revanche" : "Pedir revanche");
         status.setText(tituloEstado());
         status.setForeground(conectado && estado != null && (estado.fase() == Fase.JOGANDO && estado.turno() == estado.jogadorId()
@@ -580,8 +603,8 @@ public final class ClienteJogoGUI extends JFrame {
         String proximaAcao = instrucaoAtual();
         instrucao.setText(proximaAcao);
         boolean jogando = estado != null && estado.fase() == Fase.JOGANDO;
-        status.setVisible(!jogando);
-        instrucao.setVisible(!jogando);
+        status.setVisible(!jogando && (!terminou || !conectado));
+        instrucao.setVisible(!jogando && (!terminou || !conectado));
         faixaPartida.mostrar(estado, conectado, proximaAcao);
         rodada.setText(estado == null || estado.rodada() == 0 ? "Sala multiplayer" : "Partida " + estado.rodada());
         boolean liberadas = estado != null && estado.cartasLiberadas();
@@ -629,8 +652,8 @@ public final class ClienteJogoGUI extends JFrame {
     }
 
     private String tituloEstado() {
-        if (estado == null) return tentarEntrar.isVisible() ? "Falha na conexão" : "Conectando…";
-        if (!conectado) return "Reconectando…";
+        if (estado == null) return "Conectando…";
+        if (!conectado) return "Conexão perdida";
         return switch (estado.fase()) {
             case ESPERA -> "Aguardando adversário";
             case ESCOLHA -> escolhendo() ? "Prepare sua mão"
@@ -640,10 +663,21 @@ public final class ClienteJogoGUI extends JFrame {
         };
     }
 
+    private String motivoDaPartida() {
+        return switch (estado.resultado()) {
+            case LINHA -> Apresentacao.jogador(estado.vencedor()) + " completou uma linha de três.";
+            case ABANDONO -> Apresentacao.jogador(3 - estado.vencedor()) + " abandonou a partida.";
+            case EMPATE_LINHAS -> "Os dois jogadores completaram uma linha.";
+            case LIMITE_TURNOS -> "A partida atingiu o limite de turnos.";
+            case ABANDONO_MUTUO -> "Os dois jogadores ficaram desconectados.";
+            case SEM_RESULTADO -> "";
+        };
+    }
+
     private String instrucaoAtual() {
         if (!mensagemAcao.isEmpty()) return mensagemAcao;
         if (estado == null) return "Conectando a " + host + ":1099";
-        if (!conectado) return "Verificando a conexão com o servidor.";
+        if (!conectado) return "Tentando restabelecer a conexão.";
         return switch (estado.fase()) {
             case ESPERA -> "Abra um segundo cliente no mesmo servidor.";
             case ESCOLHA -> escolhendo() ? "Os nomes ficam ocultos até confirmar."
@@ -767,37 +801,9 @@ public final class ClienteJogoGUI extends JFrame {
         SwingUtilities.invokeLater(() -> {
             String host = args.length > 0 ? args[0] : "localhost";
             String reconexao = args.length > 1 && !args[1].isBlank() ? args[1] : null;
-            String nome = null;
-            if (reconexao == null) {
-                JTextField entradaNome = new JTextField(22);
-                entradaNome.setName("nome");
-                JTextField entradaToken = new JTextField(22);
-                entradaToken.setName("tokenReconexao");
-                JPanel campos = new JPanel(new GridLayout(0, 1, 0, 5));
-                JLabel nomeLabel = new JLabel("Seu nome");
-                nomeLabel.setLabelFor(entradaNome);
-                JLabel tokenLabel = new JLabel("Token privado (somente para reconectar)");
-                tokenLabel.setLabelFor(entradaToken);
-                campos.add(nomeLabel);
-                campos.add(entradaNome);
-                campos.add(tokenLabel);
-                campos.add(entradaToken);
-                JLabel aviso = new JLabel();
-                campos.add(aviso);
-                Object[] opcoes = {"Entrar", "Cancelar"};
-                do {
-                    int opcao = JOptionPane.showOptionDialog(null, campos, "Entrar no Jogo da Velha",
-                            JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, opcoes, opcoes[0]);
-                    if (opcao != 0) return;
-                    nome = entradaNome.getText().strip();
-                    reconexao = entradaToken.getText().strip();
-                    aviso.setText("Informe seu nome ou cole um token de reconexão.");
-                } while (nome.isEmpty() && reconexao.isEmpty());
-                if (reconexao.isEmpty()) reconexao = null;
-            }
-            ClienteJogoGUI janela = new ClienteJogoGUI(host, nome, reconexao);
+            ClienteJogoGUI janela = new ClienteJogoGUI(host, reconexao);
             janela.setVisible(true);
-            janela.conectar();
+            if (reconexao != null) janela.entrada.enviar();
         });
     }
 }

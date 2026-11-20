@@ -38,11 +38,11 @@ Na interface gráfica, um aviso breve no tabuleiro identifica quem usou cada hab
 
 Na interface gráfica:
 
-1. Informe o nome. Na tela de sorteio, use **Ver guia das habilidades** para explorar as sete cartas e clique em **Rever efeito** para repetir uma demonstração, clique em dois dos quatro versos numerados e pressione **Confirmar · 2/2**. Clique novamente em uma carta marcada para trocá-la antes de confirmar. As duas cartas viram em sequência, com efeito, dica e ordem de uso. Clique em **Já li minhas habilidades**. O relógio começa após os dois jogadores confirmarem a leitura. Use **Movimento reduzido** para pular as animações da tela.
+1. Na tela inicial, selecione **Entrar**, informe seu nome e confirme o endereço do servidor. Na tela de sorteio, use **Ver guia das habilidades** para explorar as sete cartas e clique em **Rever efeito** para repetir uma demonstração, clique em dois dos quatro versos numerados e pressione **Confirmar · 2/2**. Clique novamente em uma carta marcada para trocá-la antes de confirmar. As duas cartas viram em sequência, com efeito, dica e ordem de uso. Clique em **Já li minhas habilidades**. O relógio começa após os dois jogadores confirmarem a leitura. Use **Movimento reduzido** para pular as animações da tela.
 2. No seu turno, clique numa casa para colocar. Cada casa mostra sua posição (0 a 8), idade, escudo e bloqueio. Os perfis mostram quem joga com X e O, a quantidade de peças e a reserva de tempo. Passe o mouse ou use Tab numa casa válida para ver a prévia. Com três peças, a que vai sair recebe a etiqueta **Sai nesta jogada**.
 3. Para usar Remover, Bloqueio ou Escudo, acompanhe as barras animadas de X e O no painel **Suas cartas**. Clique no contador para entender a carga individual. Quando a próxima carta estiver pronta, clique nela na sua vez e escolha um alvo destacado. Passe o mouse sobre a carta para ver uma sugestão de uso. Para Troca, clique primeiro na sua peça e depois na adversária. Para voltar à colocação normal, clique em **Cancelar uso da carta** ou pressione Esc antes de escolher o alvo final.
 4. Use o botão de Jogada dupla e clique em duas casas válidas. O relógio continua correndo durante a escolha dos alvos.
-5. Ao terminar, um jogador clica em **Pedir revanche** e o outro em **Aceitar revanche**. As novas cartas são escolhidas antes de jogar novamente.
+5. Ao terminar, consulte o resultado e o motivo junto ao tabuleiro final. Um jogador clica em **Pedir revanche** e o outro em **Aceitar revanche**. As novas cartas são escolhidas antes de jogar novamente.
 
 O terminal também aceita host e token, e consulta o servidor automaticamente:
 
@@ -70,7 +70,7 @@ q                      sai; o prazo de abandono continua no servidor
 
 ## Reconectar e jogar pela rede
 
-Copie o **token privado** exibido em **Minha sessão** na GUI ou na saída do terminal. Na tela de entrada da GUI, cole o token no campo de reconexão para voltar à partida no mesmo servidor. Para recuperar a sessão, abra um cliente com o host e o token:
+Copie o **token privado** exibido em **Minha sessão** na GUI ou na saída do terminal. Na tela inicial, selecione **Reconectar**, confirme o servidor e cole o token privado. Para recuperar a sessão, abra um cliente com o host e o token:
 
 ```powershell
 java -cp build client.ClienteJogoGUI localhost SEU_TOKEN

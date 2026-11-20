@@ -34,7 +34,7 @@ final class FaixaPartida extends JPanel {
         boolean local = estado.turno() == estado.jogadorId();
         boolean urgente = conectado && estado.restanteMs() <= 3_000;
         String vez = local ? "Sua vez" : "Vez de " + Apresentacao.jogador(estado.turno());
-        turno.setText(conectado ? vez + " · " + Apresentacao.segundos(estado.restanteMs()) + " s" : "Reconectando…");
+        turno.setText(conectado ? vez + " · " + Apresentacao.segundos(estado.restanteMs()) + " s" : "Conexão perdida");
         turno.setForeground(urgente ? ALERTA : conectado && local ? X : TEXTO);
         alerta.setVisible(urgente);
         acao.setText(instrucao);

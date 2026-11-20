@@ -27,6 +27,20 @@ import javax.swing.*;
 
 public final class GuiTest {
     public static void main(String[] args) throws Exception {
+        ClienteJogoGUI x = novaEntrada();
+        var formularioX = edt(() -> campo(x, "entrada", EntradaJogo.class));
+        edt(() -> {
+            formularioX.enviar.doClick(0);
+            if (!campo(formularioX, "aviso", JLabel.class).getText().contains("nome")) {
+                throw new AssertionError("Validação do nome obrigatório");
+            }
+            campo(formularioX, "nome", JTextField.class).setText("Jogador X");
+            formularioX.enviar.doClick(0);
+            return null;
+        });
+        esperar(() -> edt(() -> formularioX.enviar.getText().equals("Tentar novamente")
+                && campo(formularioX, "aviso", JLabel.class).getText().contains("Servidor indisponível")),
+                "Servidor indisponível oferece nova tentativa");
         var registry = LocateRegistry.createRegistry(1099);
         var deslocamento = new AtomicLong();
         var construtor = JogoServant.class.getDeclaredConstructor(int.class, LongSupplier.class, RandomGenerator.class);
@@ -35,7 +49,22 @@ public final class GuiTest {
         try (var servente = construtor.newInstance(1100, relogio, new Random(args.length == 0 ? 0 : Long.parseLong(args[0])))) {
             registry.rebind("JogoService", servente);
             var remoto = (IJogo) LocateRegistry.getRegistry("127.0.0.1", 1099).lookup("JogoService");
-            ClienteJogoGUI x = entrar("Jogador X");
+            clicar(formularioX.enviar, "Tenta novamente quando o servidor está disponível");
+            esperarSessao(x);
+            ClienteJogoGUI invalido = novaEntrada();
+            edt(() -> {
+                invalido.setSize(440, 400);
+                return null;
+            });
+            enviarFormulario(invalido, "tokenReconexao", "token-invalido");
+            esperar(() -> edt(() -> {
+                var entrada = campo(invalido, "entrada", EntradaJogo.class);
+                var aviso = campo(entrada, "aviso", JLabel.class);
+                entrada.enviar.scrollRectToVisible(new java.awt.Rectangle(entrada.enviar.getSize()));
+                return aviso.getText().contains("Token inválido") && aviso.getVisibleRect().height > 0
+                        && campo(invalido, "sessao", Sessao.class) == null;
+            }), "Token inválido é rejeitado na tela inicial");
+            fechar(invalido);
             ClienteJogoGUI o = entrar("Jogador O");
             String tokenX = edt(() -> campo(x, "sessao", Sessao.class).token());
             String tokenO = edt(() -> campo(o, "sessao", Sessao.class).token());
@@ -166,12 +195,34 @@ public final class GuiTest {
                 return valores[0].getValue() + valores[1].getValue() == 100;
             }), "O primeiro turno preenche a barra do jogador");
             for (int casa : new int[]{3, 1, 4, 2}) jogar(casa < 3 ? primeiro : segundo, casa);
-            esperar(() -> edt(() -> campo(primeiro, "status", JLabel.class).getText().equals("Você venceu")),
-                    "Tela de vitória");
-            esperar(() -> edt(() -> campo(segundo, "status", JLabel.class).getText().equals("Você perdeu")),
+            edt(() -> {
+                primeiro.setSize(440, 400);
+                return null;
+            });
+            esperar(() -> edt(() -> {
+                var titulo = campo(primeiro, "resultadoTitulo", JLabel.class);
+                var motivo = campo(primeiro, "motivoResultado", JLabel.class);
+                var casas = campo(primeiro, "casas", JButton[].class);
+                var botao = campo(primeiro, "revanche", JButton.class);
+                botao.scrollRectToVisible(new java.awt.Rectangle(botao.getSize()));
+                return titulo.isShowing() && titulo.getText().equals("Vitória") && titulo.getVisibleRect().height > 0
+                        && motivo.getText().contains("linha de três") && botao.getVisibleRect().height > 0
+                        && campo(casas[0], "vencedora", Boolean.class) && campo(casas[2], "vencedora", Boolean.class);
+            }), "Motivo, linha vencedora e revanche na janela compacta");
+            esperar(() -> edt(() -> campo(segundo, "resultadoTitulo", JLabel.class).getText().equals("Derrota")),
                     "Tela de derrota");
             clicar(campo(primeiro, "revanche", JButton.class), "Pedido de revanche");
+            esperar(() -> edt(() -> campo(primeiro, "revanche", JButton.class).getText().equals("Aguardando adversário")
+                    && campo(segundo, "revanche", JButton.class).getText().equals("Aceitar revanche")),
+                    "Só um pedido deixa o resultado disponível");
+            if (remoto.obterEstado(tokenX).fase() != Fase.ENCERRADA) {
+                throw new AssertionError("Revanche exige os dois pedidos");
+            }
             clicar(campo(segundo, "revanche", JButton.class), "Aceite de revanche");
+            edt(() -> {
+                primeiro.setSize(960, 690);
+                return null;
+            });
             esperar(() -> remoto.obterEstado(tokenX).fase() == Fase.ESCOLHA, "Nova seleção após revanche");
             if (remoto.obterEstado(tokenX).turno() == (primeiro == x ? 1 : 2)) {
                 throw new AssertionError("O perdedor deve iniciar a revanche");
@@ -343,6 +394,12 @@ public final class GuiTest {
                 if (aviso(voltou).avisoAtual() != null) throw new AssertionError("Reconexão não repete aviso antigo");
                 return null;
             });
+            UnicastRemoteObject.unexportObject(servente, true);
+            esperar(() -> edt(() -> {
+                var tentar = campo(voltou, "tentarConexao", JButton.class);
+                return tentar.isShowing() && tentar.getText().equals("Tentar novamente")
+                        && textoTurno(voltou).equals("Conexão perdida");
+            }), "Sessão ativa sinaliza perda de conexão e oferece tentativa");
             System.out.println("GuiTest: seleção, dois jogadores, vitória, revanche, reconexão e carta aprovados (" + escolha + ").");
         } finally {
             edt(() -> {
@@ -362,34 +419,37 @@ public final class GuiTest {
     }
 
     private static ClienteJogoGUI entrarPeloFormulario(String campo, String valor) throws Exception {
+        ClienteJogoGUI gui = novaEntrada();
+        enviarFormulario(gui, campo, valor);
+        esperarSessao(gui);
+        return gui;
+    }
+
+    private static ClienteJogoGUI novaEntrada() throws Exception {
         List<Window> existentes = edt(() -> List.of(Window.getWindows()));
         ClienteJogoGUI.main(new String[]{"127.0.0.1"});
-        esperar(() -> edt(() -> {
+        return edt(() -> {
             for (Window janela : Window.getWindows()) {
-                if (janela instanceof JDialog dialogo && dialogo.isShowing()
-                        && dialogo.getTitle().equals("Entrar no Jogo da Velha")) {
-                    var painel = encontrar(dialogo, JOptionPane.class, null);
-                    encontrar(dialogo, JTextField.class, campo).setText(valor);
-                    painel.setValue("Entrar");
-                    return true;
+                if (janela instanceof ClienteJogoGUI gui && !existentes.contains(janela) && janela.isShowing()) {
+                    return gui;
                 }
             }
-            return false;
-        }), "Diálogo de entrada");
-        return novaJanela(existentes);
+            throw new AssertionError("Tela de entrada não abriu");
+        });
     }
 
-    private static ClienteJogoGUI novaJanela(List<Window> existentes) throws Exception {
-        esperar(() -> edt(() -> localizarJanela(existentes) != null), "Janela conectada");
-        return edt(() -> localizarJanela(existentes));
+    private static void enviarFormulario(ClienteJogoGUI gui, String campo, String valor) throws Exception {
+        edt(() -> {
+            var entrada = campo(gui, "entrada", EntradaJogo.class);
+            if (campo.equals("tokenReconexao")) entrada.modoReconectar.doClick(0);
+            encontrar(entrada, JTextField.class, campo).setText(valor);
+            entrada.enviar.doClick(0);
+            return null;
+        });
     }
 
-    private static ClienteJogoGUI localizarJanela(List<Window> existentes) throws Exception {
-        for (Window janela : Window.getWindows()) {
-            if (janela instanceof ClienteJogoGUI gui && !existentes.contains(janela) && janela.isShowing()
-                    && campo(gui, "sessao", Sessao.class) != null) return gui;
-        }
-        return null;
+    private static void esperarSessao(ClienteJogoGUI gui) throws Exception {
+        esperar(() -> edt(() -> campo(gui, "sessao", Sessao.class) != null), "Janela conectada");
     }
 
     private static void fechar(ClienteJogoGUI gui) throws Exception {
