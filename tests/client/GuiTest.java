@@ -67,9 +67,18 @@ public final class GuiTest {
                 }
                 return null;
             });
-            esperar(() -> edt(() -> campo(primeiro, "dicaCartas", JLabel.class).getText().contains("0/3")),
+            esperar(() -> edt(() -> campo(primeiro, "progressoCartas", JPanel.class).isShowing()
+                    && campo(primeiro, "dicaCartas", JLabel.class).getText().contains("Abertura")),
                     "Progresso de desbloqueio na abertura");
-            for (int casa : new int[]{0, 3, 1, 4, 2}) jogar(casa < 3 ? primeiro : segundo, casa);
+            jogar(primeiro, 0);
+            esperar(() -> edt(() -> {
+                var painel = campo(primeiro, "progressoCartas", ProgressoCartas.class);
+                var barras = ProgressoCartas.class.getDeclaredField("barras");
+                barras.setAccessible(true);
+                var valores = (JProgressBar[]) barras.get(painel);
+                return valores[0].getValue() + valores[1].getValue() == 100;
+            }), "Uma colocação preenche um terço da barra");
+            for (int casa : new int[]{3, 1, 4, 2}) jogar(casa < 3 ? primeiro : segundo, casa);
             esperar(() -> edt(() -> campo(primeiro, "status", JLabel.class).getText().equals("Você venceu")),
                     "Tela de vitória");
             esperar(() -> edt(() -> campo(segundo, "status", JLabel.class).getText().equals("Você perdeu")),
@@ -96,6 +105,8 @@ public final class GuiTest {
             for (int casa : new int[]{0, 1, 2, 3, 7, 8}) {
                 jogar(casa == 0 || casa == 2 || casa == 7 ? abreRevanche : outro, casa);
             }
+            esperar(() -> edt(() -> campo(abreRevanche, "tituloCartas", JLabel.class)
+                    .getText().equals("Cartas liberadas")), "Destaque após as seis colocações");
             String tokenOutro = abreRevanche == o ? tokenX : tokenO;
             if (remoto.obterEstado(tokenOutro).mao().size() != 2) throw new AssertionError("Mão do adversário");
             clicar(edt(() -> botoesCartas(abreRevanche).get(escolha)), "Carta liberada no painel");

@@ -36,7 +36,7 @@ Na interface gráfica:
 
 1. Informe o nome. Quando ambos entrarem, clique nas duas cartas que quer levar e pressione **Confirmar · 2/2**. Clique novamente em uma carta marcada para trocá-la antes de confirmar.
 2. No seu turno, clique numa casa para colocar. Cada casa mostra sua posição (0 a 8), idade, escudo e bloqueio. Os perfis mostram quem joga com X e O, a quantidade de peças e a reserva de tempo. A etiqueta **Mais antiga** indica qual peça vai sair ao colocar uma quarta.
-3. Para usar Remover, Bloqueio ou Escudo, acompanhe o progresso de desbloqueio no painel **Suas cartas**. Depois de três colocações de cada lado, clique na carta na sua vez e escolha um alvo destacado. Passe o mouse sobre a carta para ver uma sugestão de uso. Para Troca, clique primeiro na sua peça e depois na adversária. Para voltar à colocação normal, clique em **Cancelar uso da carta** ou pressione Esc antes de escolher o alvo final.
+3. Para usar Remover, Bloqueio ou Escudo, acompanhe as barras animadas de X e O no painel **Suas cartas**. Clique no contador para ver quantas colocações faltam. Depois de três colocações de cada lado, clique na carta na sua vez e escolha um alvo destacado. Passe o mouse sobre a carta para ver uma sugestão de uso. Para Troca, clique primeiro na sua peça e depois na adversária. Para voltar à colocação normal, clique em **Cancelar uso da carta** ou pressione Esc antes de escolher o alvo final.
 4. Use o botão de Jogada dupla e clique em duas casas válidas. O relógio continua correndo durante a escolha dos alvos.
 5. Ao terminar, um jogador clica em **Pedir revanche** e o outro em **Aceitar revanche**. As novas cartas são escolhidas antes de jogar novamente.
 

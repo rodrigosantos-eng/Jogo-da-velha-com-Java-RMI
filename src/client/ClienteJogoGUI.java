@@ -40,6 +40,7 @@ public final class ClienteJogoGUI extends JFrame {
     private final JLabel jogador = rotulo("Conectando", 13, Font.BOLD, SECUNDARIO);
     private final JLabel rodada = rotulo(VAZIO, 13, Font.PLAIN, SECUNDARIO);
     private final JLabel tituloCartas = rotulo("Cartas", 20, Font.BOLD, TEXTO);
+    private final ProgressoCartas progressoCartas = new ProgressoCartas();
     private final JLabel dicaCartas = rotulo(VAZIO, 12, Font.PLAIN, SECUNDARIO);
     private final JLabel cartasAdversarias = rotulo(VAZIO, 12, Font.PLAIN, SECUNDARIO);
     private final Botao sessaoBotao = new Botao("Minha sessão", false);
@@ -183,6 +184,7 @@ public final class ClienteJogoGUI extends JFrame {
         cabecalhoCartas.add(tituloCartas);
         cabecalhoCartas.add(Box.createVerticalStrut(4));
         cabecalhoCartas.add(dicaCartas);
+        cabecalhoCartas.add(progressoCartas);
         cabecalhoCartas.add(Box.createVerticalStrut(7));
         painelCartas.add(cabecalhoCartas, BorderLayout.NORTH);
         listaCartas.setOpaque(false);
@@ -280,6 +282,7 @@ public final class ClienteJogoGUI extends JFrame {
         relogio.setText(jogando ? Apresentacao.segundos(novo.restanteMs()) + " s" : "—");
         relogio.setForeground(urgente ? ALERTA : TEXTO);
         mostrarPerfis(novo);
+        progressoCartas.mostrar(novo);
         String turnoId = novo.rodada() + "/" + (novo.turnos()[1] + novo.turnos()[2]);
         if (urgente && !turnoId.equals(avisoTurno)) {
             avisoTurno = turnoId;
@@ -457,7 +460,9 @@ public final class ClienteJogoGUI extends JFrame {
                 || terminou && estado.vencedor() == estado.jogadorId()) ? X : TEXTO);
         instrucao.setText(instrucaoAtual());
         rodada.setText(estado == null || estado.rodada() == 0 ? "Sala multiplayer" : "Partida " + estado.rodada());
-        tituloCartas.setText(escolhendo ? "Escolha suas cartas" : "Suas cartas");
+        boolean liberadas = estado != null && estado.cartasLiberadas();
+        tituloCartas.setText(escolhendo ? "Escolha suas cartas" : liberadas ? "Cartas liberadas" : "Suas cartas");
+        tituloCartas.setForeground(liberadas ? X : TEXTO);
         dicaCartas.setText(dicaCartas());
         cartasAdversarias.setVisible(!escolhendo && estado != null && estado.totalJogadores() == 2);
         cartasAdversarias.setText(estado == null || estado.totalJogadores() < 2 ? VAZIO
@@ -519,11 +524,7 @@ public final class ClienteJogoGUI extends JFrame {
         if (estado.fase() == Fase.ESCOLHA) return "Escolha confirmada.";
         if (estado.fase() == Fase.ENCERRADA) return "Partida encerrada.";
         if (estado.duplaAtiva()) return "Jogada dupla em andamento.";
-        if (!estado.cartasLiberadas()) {
-            int x = Math.min(3, estado.jogadores().get(0).colocacoes());
-            int o = Math.min(3, estado.jogadores().get(1).colocacoes());
-            return "Desbloqueio: X " + x + "/3 · O " + o + "/3 colocações.";
-        }
+        if (!estado.cartasLiberadas()) return "Abertura · três colocações de cada lado.";
         if (estado.mao().isEmpty()) return "Você usou todas as suas cartas.";
         if (estado.turno() != estado.jogadorId()) return "Disponíveis na sua vez.";
         if (cartaAtiva != null) return "Escolha um alvo destacado no tabuleiro.";
