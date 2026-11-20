@@ -34,7 +34,7 @@ java -cp build client.ClienteJogoGUI
 
 Na interface gráfica:
 
-1. Informe o nome. Quando ambos entrarem, explore a apresentação animada das cinco habilidades, clique nas duas cartas na ordem em que quer usá-las e pressione **Confirmar · 2/2**. Clique novamente em uma carta marcada para trocá-la antes de confirmar.
+1. Informe o nome. Quando ambos entrarem, explore as cinco habilidades no guia e clique em **Rever efeito** para repetir uma demonstração, clique nas duas cartas na ordem em que quer usá-las e pressione **Confirmar · 2/2**. Clique novamente em uma carta marcada para trocá-la antes de confirmar.
 2. No seu turno, clique numa casa para colocar. Cada casa mostra sua posição (0 a 8), idade, escudo e bloqueio. Os perfis mostram quem joga com X e O, a quantidade de peças e a reserva de tempo. A etiqueta **Mais antiga** indica qual peça vai sair ao colocar uma quarta.
 3. Para usar Remover, Bloqueio ou Escudo, acompanhe as barras animadas de X e O no painel **Suas cartas**. Clique no contador para entender a carga individual. Quando a próxima carta estiver pronta, clique nela na sua vez e escolha um alvo destacado. Passe o mouse sobre a carta para ver uma sugestão de uso. Para Troca, clique primeiro na sua peça e depois na adversária. Para voltar à colocação normal, clique em **Cancelar uso da carta** ou pressione Esc antes de escolher o alvo final.
 4. Use o botão de Jogada dupla e clique em duas casas válidas. O relógio continua correndo durante a escolha dos alvos.

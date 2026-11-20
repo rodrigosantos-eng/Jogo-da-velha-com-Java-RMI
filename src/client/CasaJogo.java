@@ -16,6 +16,9 @@ final class CasaJogo extends javax.swing.JButton {
     private boolean vencedora;
     private final javax.swing.Timer animacao = new javax.swing.Timer(16, e -> animar());
     private long inicio;
+    private long inicioClique;
+    private float onda;
+    private boolean chegada;
     private float pulso;
 
     CasaJogo(int posicao) {
@@ -30,6 +33,7 @@ final class CasaJogo extends javax.swing.JButton {
     void mostrar(char marca, int idade, int escudo, boolean bloqueada, boolean vencedora, boolean origem) {
         if (this.marca != marca || this.escudo != escudo
                 || this.bloqueada != bloqueada || this.vencedora != vencedora) {
+            chegada = this.marca != marca && marca != '-';
             inicio = System.nanoTime();
             pulso = 1;
             animacao.restart();
@@ -49,16 +53,42 @@ final class CasaJogo extends javax.swing.JButton {
         repaint();
     }
 
+    void reagirAoClique() {
+        inicioClique = System.nanoTime();
+        onda = 1;
+        animacao.restart();
+        repaint();
+    }
+
     private void animar() {
         pulso = Math.max(0, 1 - (System.nanoTime() - inicio) / 320_000_000f);
+        onda = Math.max(0, 1 - (System.nanoTime() - inicioClique) / 360_000_000f);
         repaint();
-        if (pulso == 0) animacao.stop();
+        if (pulso == 0 && onda == 0) animacao.stop();
     }
 
     @Override public void removeNotify() {
         animacao.stop();
         pulso = 0;
+        onda = 0;
         super.removeNotify();
+    }
+
+    private void desenharOnda(Graphics2D g, Color cor, int largura, int altura, float intensidade) {
+        int limite = Math.min(largura, altura);
+        int raio = (int) (limite * (0.12 + (1 - intensidade) * 0.36));
+        g.setStroke(new BasicStroke(2));
+        g.setColor(new Color(cor.getRed(), cor.getGreen(), cor.getBlue(), (int) (190 * intensidade)));
+        int x = largura / 2;
+        int y = altura / 2;
+        g.drawOval(x - raio, y - raio, 2 * raio, 2 * raio);
+        for (int i = 0; i < 6; i++) {
+            double angulo = i * Math.PI / 3;
+            int px = x + (int) ((raio + 4) * Math.cos(angulo));
+            int py = y + (int) ((raio + 4) * Math.sin(angulo));
+            g.fillOval(px - 1, py - 1, 3, 3);
+        }
+        g.setStroke(new BasicStroke(1));
     }
 
     @Override protected void paintComponent(Graphics graphics) {
@@ -80,8 +110,12 @@ final class CasaJogo extends javax.swing.JButton {
         g.setFont(fonte(12, Font.BOLD));
         g.setColor(SECUNDARIO);
         g.drawString(Integer.toString(posicao), 11, 18);
+        if (onda > 0) desenharOnda(g, X, w, h, onda);
         if (marca != '-') {
-            int raio = (int) (Math.min(w, h) / 5.0 * (1 - pulso * 0.25f));
+            if (chegada && pulso > 0) desenharOnda(g, cor, w, h, pulso);
+            double escala = chegada ? 1 - 0.48 * pulso
+                    + 0.28 * Math.sin((1 - pulso) * Math.PI) : 1;
+            int raio = (int) (Math.min(w, h) / 5.0 * escala);
             int x = w / 2;
             int y = h / 2 - 2;
             g.setColor(cor);

@@ -12,20 +12,11 @@ final class IntroducaoCartas extends JPanel {
     private static final long serialVersionUID = 1L;
     private final Carta[] cartas = Carta.values();
     private final JLabel disponibilidade = rotulo("", 13, Font.BOLD, X);
-    private final JLabel titulo = rotulo("", 30, Font.BOLD, TEXTO);
+    private final JLabel titulo = rotulo("", 26, Font.BOLD, TEXTO);
     private final JLabel efeito = rotulo("", 14, Font.PLAIN, SECUNDARIO);
-    private final JPanel ficha = new JPanel(new GridLayout(0, 1, 0, 5)) {
-        private static final long serialVersionUID = 1L;
-        @Override protected void paintChildren(Graphics graphics) {
-            Graphics2D g = (Graphics2D) graphics.create();
-            g.setComposite(AlphaComposite.SrcOver.derive(opacidade));
-            g.translate(0, (int) ((1 - opacidade) * 14));
-            super.paintChildren(g);
-            g.dispose();
-        }
-    };
+    private final JPanel ficha = new JPanel(new BorderLayout(12, 0));
+    private final DemonstracaoCarta demo = new DemonstracaoCarta();
     private final Timer transicao = new Timer(16, e -> animar());
-    private float opacidade = 1;
     private long inicio;
     private int indice;
     private transient List<Carta> oferta = List.of();
@@ -33,15 +24,22 @@ final class IntroducaoCartas extends JPanel {
     IntroducaoCartas() {
         super(new BorderLayout(0, 12));
         setOpaque(false);
-        JLabel regra = rotulo("<html>Primeira carta após seu primeiro turno.<br>"
-                + "Depois de usá-la, conclua mais um turno para liberar a segunda.</html>",
-                13, Font.PLAIN, SECUNDARIO);
-        add(regra, BorderLayout.NORTH);
+        JPanel regras = coluna();
+        regras.add(rotulo("Guia das habilidades", 16, Font.BOLD, TEXTO));
+        regras.add(rotulo("<html><b>1ª carta:</b> conclua um turno seu.<br>"
+                + "<b>2ª carta:</b> use a primeira e conclua mais um turno seu.</html>",
+                13, Font.PLAIN, SECUNDARIO));
+        add(regras, BorderLayout.NORTH);
         ficha.setBackground(SUPERFICIE);
-        ficha.setBorder(new EmptyBorder(20, 16, 20, 16));
-        ficha.add(disponibilidade);
-        ficha.add(titulo);
-        ficha.add(efeito);
+        ficha.setBorder(new EmptyBorder(8, 12, 8, 12));
+        JPanel identidade = coluna();
+        identidade.add(disponibilidade);
+        identidade.add(titulo);
+        identidade.add(Box.createVerticalStrut(5));
+        identidade.add(efeito);
+        ficha.add(identidade, BorderLayout.CENTER);
+        demo.setPreferredSize(new Dimension(128, 128));
+        ficha.add(demo, BorderLayout.WEST);
         add(ficha, BorderLayout.CENTER);
         JPanel navegacao = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         navegacao.setOpaque(false);
@@ -50,7 +48,11 @@ final class IntroducaoCartas extends JPanel {
         seguinte.setName("proximaHabilidade");
         anterior.addActionListener(e -> exibir(Math.floorMod(indice - 1, cartas.length)));
         seguinte.addActionListener(e -> exibir((indice + 1) % cartas.length));
+        Botao repetir = new Botao("Rever efeito", false);
+        repetir.setName("reverEfeito");
+        repetir.addActionListener(e -> exibir(indice));
         navegacao.add(anterior);
+        navegacao.add(repetir);
         navegacao.add(seguinte);
         add(navegacao, BorderLayout.SOUTH);
     }
@@ -69,13 +71,24 @@ final class IntroducaoCartas extends JPanel {
         Carta carta = cartas[indice];
         disponibilidade.setText((indice + 1) + "/" + cartas.length
                 + (oferta.contains(carta) ? " · Na sua oferta" : " · Fora da sua oferta"));
+        titulo.setForeground(DemonstracaoCarta.cor(carta));
         titulo.setText(ClienteJogoGUI.nomeCarta(carta));
-        efeito.setText("<html>" + ClienteJogoGUI.efeitoCarta(carta) + "<br>"
-                + ClienteJogoGUI.quandoUsar(carta) + "</html>");
-        opacidade = 0.25f;
+        efeito.setText("<html><div style='width: 160px'>" + ClienteJogoGUI.efeitoCarta(carta) + "<br>"
+                + dicaRapida(carta) + "</div></html>");
+        demo.mostrar(carta, 0);
         inicio = System.nanoTime();
         transicao.restart();
-        ficha.repaint();
+
+    }
+
+    private static String dicaRapida(Carta carta) {
+        return switch (carta) {
+            case REMOVER -> "Desmonte uma ameaça.";
+            case BLOQUEIO -> "Feche uma ameaça.";
+            case ESCUDO -> "Proteja sua melhor peça.";
+            case TROCA -> "Confira as duas linhas.";
+            case JOGADA_DUPLA -> "Tente completar uma linha.";
+        };
     }
 
     void encerrar() {
@@ -83,9 +96,9 @@ final class IntroducaoCartas extends JPanel {
     }
 
     private void animar() {
-        opacidade = Math.min(1, 0.25f + (System.nanoTime() - inicio) / 320_000_000f);
-        ficha.repaint();
-        if (opacidade == 1) encerrar();
+        float progresso = Math.min(1, (System.nanoTime() - inicio) / 1_100_000_000f);
+        demo.mostrar(cartas[indice], progresso);
+        if (progresso == 1) encerrar();
     }
 
     @Override public void removeNotify() {

@@ -377,6 +377,7 @@ public final class ClienteJogoGUI extends JFrame {
 
     private void agirNaCasa(int casa) {
         if (!podeAgirNaCasa(casa)) return;
+        casas[casa].reagirAoClique();
         Carta carta = cartaAtiva;
         if (carta == null || estado.duplaAtiva()) {
             acao(() -> jogo.realizarJogada(sessao.token(), casa), false);
