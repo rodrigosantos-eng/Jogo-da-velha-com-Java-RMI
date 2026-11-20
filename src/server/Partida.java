@@ -29,6 +29,7 @@ final class Partida {
 
     private static final class Jogador {
         final Sessao sessao;
+        final String nome;
         final List<Peca> fila = new ArrayList<>(3);
         List<Carta> oferta = List.of();
         final List<Carta> mao = new ArrayList<>(2);
@@ -39,7 +40,8 @@ final class Partida {
         boolean escolheu;
         boolean revanche;
 
-        Jogador(int id) {
+        Jogador(int id, String nome) {
+            this.nome = nome.strip();
             sessao = new Sessao(id, UUID.randomUUID().toString());
         }
 
@@ -94,7 +96,7 @@ final class Partida {
         long agora = atualizar();
         if (nome == null || nome.isBlank()) throw new IllegalArgumentException("Informe o nome.");
         if (totalJogadores == 2) throw new IllegalStateException("A partida já tem dois jogadores.");
-        Jogador jogador = new Jogador(++totalJogadores);
+        Jogador jogador = new Jogador(++totalJogadores, nome);
         jogadores[totalJogadores] = jogador;
         jogador.contato = agora;
         if (totalJogadores == 2) preparar(agora, sorteio.nextInt(2) + 1);
@@ -310,9 +312,11 @@ final class Partida {
         int[] escudos = new int[9];
         int[] turnos = new int[3];
         long[] reservas = new long[3];
+        var perfis = new ArrayList<EstadoJogo.PerfilJogador>(2);
         Arrays.fill(marcas, '-');
         for (int dono = 1; dono <= totalJogadores; dono++) {
             Jogador atual = jogadores[dono];
+            perfis.add(new EstadoJogo.PerfilJogador(atual.nome, atual.colocacoes, atual.fila.size(), atual.escolheu));
             turnos[dono] = atual.turnos;
             reservas[dono] = fase == Fase.JOGANDO && turno == dono
                     ? reservaAtual(jogador.contato) : atual.reserva;
@@ -331,7 +335,7 @@ final class Partida {
                 fase == Fase.JOGANDO ? prazoTurno() - jogador.contato : 0,
                 cartasLiberadas(), fase == Fase.JOGANDO && duplaAtiva, jogador.escolheu, jogador.revanche, pedidos,
                 jogador.oferta, List.copyOf(jogador.mao),
-                adversario == null ? 0 : adversario.mao.size(), List.copyOf(historico));
+                adversario == null ? 0 : adversario.mao.size(), List.copyOf(historico), List.copyOf(perfis));
     }
 
     private boolean cartasLiberadas() {

@@ -31,7 +31,12 @@ public final class ClienteJogoGUI extends JFrame {
     private final JLabel instrucao = rotulo(VAZIO, 13, Font.PLAIN, SECUNDARIO);
     private final JLabel relogio = rotulo("—", 36, Font.BOLD, TEXTO);
     private final JLabel donoRelogio = rotulo("Tempo do turno", 12, Font.BOLD, SECUNDARIO);
-    private final JLabel reservas = rotulo(VAZIO, 12, Font.PLAIN, SECUNDARIO);
+    private final JLabel[] nomes = {
+        rotulo(VAZIO, 14, Font.BOLD, X), rotulo(VAZIO, 14, Font.BOLD, O)
+    };
+    private final JLabel[] detalhes = {
+        rotulo(VAZIO, 12, Font.PLAIN, SECUNDARIO), rotulo(VAZIO, 12, Font.PLAIN, SECUNDARIO)
+    };
     private final JLabel jogador = rotulo("Conectando", 13, Font.BOLD, SECUNDARIO);
     private final JLabel rodada = rotulo(VAZIO, 13, Font.PLAIN, SECUNDARIO);
     private final JLabel tituloCartas = rotulo("Cartas", 20, Font.BOLD, TEXTO);
@@ -115,6 +120,17 @@ public final class ClienteJogoGUI extends JFrame {
     private JPanel montarTabuleiro() {
         JPanel painel = painel(15);
         JPanel topo = coluna();
+        JPanel perfis = new JPanel(new GridLayout(1, 2, 8, 0));
+        perfis.setOpaque(false);
+        for (int i = 0; i < nomes.length; i++) {
+            JPanel perfil = coluna();
+            nomes[i].putClientProperty("html.disable", Boolean.TRUE);
+            perfil.add(nomes[i]);
+            perfil.add(detalhes[i]);
+            perfis.add(perfil);
+        }
+        topo.add(perfis);
+        topo.add(Box.createVerticalStrut(12));
         topo.add(rodada);
         topo.add(Box.createVerticalStrut(4));
         topo.add(status);
@@ -156,7 +172,7 @@ public final class ClienteJogoGUI extends JFrame {
         JPanel dadosTempo = coluna();
         dadosTempo.add(donoRelogio);
         dadosTempo.add(relogio);
-        dadosTempo.add(reservas);
+
         tempo.add(dadosTempo);
         tempo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 115));
         lateral.add(tempo);
@@ -263,13 +279,38 @@ public final class ClienteJogoGUI extends JFrame {
                 : jogando ? "Tempo do turno de " + Apresentacao.jogador(novo.turno()) : "Tempo do turno");
         relogio.setText(jogando ? Apresentacao.segundos(novo.restanteMs()) + " s" : "—");
         relogio.setForeground(urgente ? ALERTA : TEXTO);
-        reservas.setText(novo.totalJogadores() < 2 ? VAZIO
-                : "Reserva   X " + Apresentacao.segundos(novo.reservasMs()[1])
-                + " s  ·  O " + Apresentacao.segundos(novo.reservasMs()[2]) + " s");
+        mostrarPerfis(novo);
         String turnoId = novo.rodada() + "/" + (novo.turnos()[1] + novo.turnos()[2]);
         if (urgente && !turnoId.equals(avisoTurno)) {
             avisoTurno = turnoId;
             Toolkit.getDefaultToolkit().beep();
+        }
+    }
+
+    private void mostrarPerfis(EstadoJogo novo) {
+        for (int i = 0; i < nomes.length; i++) {
+            int id = i + 1;
+            String marca = Apresentacao.jogador(id);
+            if (i >= novo.jogadores().size()) {
+                nomes[i].setText(marca + " · Vaga livre");
+                detalhes[i].setText("Aguardando jogador");
+                continue;
+            }
+            var perfil = novo.jogadores().get(i);
+            String nome = perfil.nome().lines().findFirst().orElse("");
+            int tamanho = nome.codePointCount(0, nome.length());
+            if (tamanho > 16) nome = nome.substring(0, nome.offsetByCodePoints(0, 16)) + "…";
+            String identificacao = id == novo.jogadorId() ? " · Você" : "";
+            nomes[i].setText(marca + " · " + nome + identificacao);
+            String dados = switch (novo.fase()) {
+                case ESPERA -> "Na sala";
+                case ESCOLHA -> perfil.pronto() ? "Escolha confirmada" : "Escolhendo cartas";
+                case JOGANDO -> perfil.pecas() + "/3 peças · reserva "
+                        + Apresentacao.segundos(novo.reservasMs()[id]) + " s";
+                case ENCERRADA -> novo.vencedor() == 0 ? "Empate"
+                        : novo.vencedor() == id ? "Vitória" : "Derrota";
+            };
+            detalhes[i].setText(dados);
         }
     }
 
@@ -283,6 +324,7 @@ public final class ClienteJogoGUI extends JFrame {
             botao.setHorizontalAlignment(SwingConstants.LEFT);
             botao.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
             String efeito = efeitoCarta(carta);
+            botao.setToolTipText(quandoUsar(carta));
             botao.getAccessibleContext().setAccessibleDescription(efeito);
             botao.addActionListener(e -> selecionarCarta(carta));
             bloco.add(botao);
@@ -477,9 +519,15 @@ public final class ClienteJogoGUI extends JFrame {
         if (estado.fase() == Fase.ESCOLHA) return "Escolha confirmada.";
         if (estado.fase() == Fase.ENCERRADA) return "Partida encerrada.";
         if (estado.duplaAtiva()) return "Jogada dupla em andamento.";
-        if (!estado.cartasLiberadas()) return "Liberadas após três jogadas de cada lado.";
+        if (!estado.cartasLiberadas()) {
+            int x = Math.min(3, estado.jogadores().get(0).colocacoes());
+            int o = Math.min(3, estado.jogadores().get(1).colocacoes());
+            return "Desbloqueio: X " + x + "/3 · O " + o + "/3 colocações.";
+        }
         if (estado.mao().isEmpty()) return "Você usou todas as suas cartas.";
-        return estado.turno() == estado.jogadorId() ? "Escolha uma carta ou faça sua jogada." : "Use uma carta na sua vez.";
+        if (estado.turno() != estado.jogadorId()) return "Disponíveis na sua vez.";
+        if (cartaAtiva != null) return "Escolha um alvo destacado no tabuleiro.";
+        return "Use uma carta ou coloque uma peça.";
     }
 
     private boolean escolhendo() {
@@ -523,6 +571,16 @@ public final class ClienteJogoGUI extends JFrame {
             case ESCUDO -> "Escudo";
             case TROCA -> "Troca";
             case JOGADA_DUPLA -> "Jogada dupla";
+        };
+    }
+
+    private static String quandoUsar(Carta carta) {
+        return switch (carta) {
+            case REMOVER -> "Use para desfazer uma ameaça do adversário. Encerra o turno.";
+            case BLOQUEIO -> "Use para fechar uma casa importante antes da próxima jogada rival. Encerra o turno.";
+            case ESCUDO -> "Use para proteger uma peça importante contra Remover e Troca. Encerra o turno.";
+            case TROCA -> "Use para montar uma linha ou desfazer uma ameaça. Confira as duas linhas antes da troca.";
+            case JOGADA_DUPLA -> "Use quando duas colocações ajudarem a montar uma linha. Ativar gasta a carta.";
         };
     }
 

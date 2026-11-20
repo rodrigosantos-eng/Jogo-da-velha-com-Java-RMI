@@ -11,12 +11,16 @@ public record EstadoJogo(
         int[] turnos, long[] reservasMs, long restanteMs, boolean cartasLiberadas, boolean duplaAtiva,
         boolean escolheuCartas, boolean pediuRevanche, int pedidosRevanche,
         List<Carta> oferta, List<Carta> mao, int cartasAdversarias,
-        List<UsoCarta> historico) implements Serializable {
+        List<UsoCarta> historico, List<PerfilJogador> jogadores) implements Serializable {
     private static final long serialVersionUID = 1L;
 
     public enum Fase { ESPERA, ESCOLHA, JOGANDO, ENCERRADA }
 
     public enum Resultado { SEM_RESULTADO, LINHA, EMPATE_LINHAS, LIMITE_TURNOS, ABANDONO, ABANDONO_MUTUO }
+
+    public record PerfilJogador(String nome, int colocacoes, int pecas, boolean pronto) implements Serializable {
+        private static final long serialVersionUID = 1L;
+    }
 
     public record UsoCarta(int jogadorId, Carta carta, int origem, int destino) implements Serializable {
         private static final long serialVersionUID = 1L;

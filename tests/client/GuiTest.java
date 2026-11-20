@@ -48,6 +48,11 @@ public final class GuiTest {
                 oferta.get(1).doClick();
                 return null;
             });
+            esperar(() -> edt(() -> {
+                var nomes = campo(x, "nomes", JLabel[].class);
+                return nomes[0].getText().contains("Jogador X · Você")
+                        && nomes[1].getText().contains("Jogador O");
+            }), "Identidades dos jogadores na tela de seleção");
             escolher(x, null);
             escolher(o, null);
 
@@ -62,6 +67,8 @@ public final class GuiTest {
                 }
                 return null;
             });
+            esperar(() -> edt(() -> campo(primeiro, "dicaCartas", JLabel.class).getText().contains("0/3")),
+                    "Progresso de desbloqueio na abertura");
             for (int casa : new int[]{0, 3, 1, 4, 2}) jogar(casa < 3 ? primeiro : segundo, casa);
             esperar(() -> edt(() -> campo(primeiro, "status", JLabel.class).getText().equals("Você venceu")),
                     "Tela de vitória");
