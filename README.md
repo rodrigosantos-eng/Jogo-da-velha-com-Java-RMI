@@ -1,129 +1,102 @@
-# Jogo da Velha Multiplayer em Java (RMI)
+# Jogo da Velha Multiplayer em Java RMI
 
-Este projeto implementa o clássico **Jogo da Velha (Tic-Tac-Toe)** em Java, compartilhado entre dois jogadores que podem usar o **terminal** ou uma **interface gráfica Swing**. O objetivo é demonstrar conceitos de **Sistemas Distribuídos**, especialmente **Java RMI (Remote Method Invocation)**.
+Dois jogadores, tabuleiro 3x3, peças que desaparecem, cinco tipos de cartas e relógio híbrido. Clientes Swing e terminal usam o mesmo servidor autoritativo.
 
-## 🎯 Objetivo do jogo
+## Regras implementadas
 
-Alinhar três símbolos iguais — `X` para o Jogador 1 e `O` para o Jogador 2 — na horizontal, vertical ou diagonal em um tabuleiro 3×3.
+- Cada jogador mantém até três peças. Uma nova colocação que exceda esse máximo remove a peça mais antiga **antes** de verificar a vitória. Idade 1 indica a mais antiga; 3, a mais recente. Não existe empate por tabuleiro cheio.
+- Cada jogador recebe quatro cartas distintas sorteadas e escolhe duas secretamente. O adversário vê somente a quantidade restante; cartas usadas aparecem no histórico público.
+- As cartas são liberadas após três colocações de cada jogador (abertura completa). Exceto Jogada dupla, uma carta ocupa todo o turno. Cada carta é usada uma única vez; ações inválidas não consomem cartas nem reiniciam o relógio.
+- Remover apaga uma peça adversária e também a retira da fila de idade. Bloqueio impede o adversário de colocar naquela casa durante seu próximo turno inteiro. Escudo protege uma peça própria de Remover e Troca por três turnos subsequentes, mas não do envelhecimento. Troca permuta uma peça própria com uma adversária sem alterar suas idades. Jogada dupla permite duas colocações no mesmo turno, removendo por idade e verificando vitória após cada uma.
+- Cada turno tem 8 segundos gratuitos e acesso à reserva individual de 30 segundos para toda a partida. Ao esgotar o prazo, o servidor coloca aleatoriamente em casa válida. Uma dupla já ativada completa automaticamente somente as colocações pendentes. A reserva não se renova nos próximos turnos.
+- Relógios e reservas são públicos. Há aviso visual e sonoro nos últimos três segundos. As mudanças visuais são instantâneas, sem animações que consumam o tempo do próximo jogador.
+- Sem contato por 45 segundos, o jogador perde por abandono; pode reconectar antes disso com seu token privado. Enquanto estiver ausente, o relógio e as jogadas automáticas continuam. Os clientes enviam consultas periódicas mesmo sem interação.
+- O primeiro jogador é sorteado na primeira partida. Em revanche, o perdedor começa. Após empate, alterna-se o jogador inicial. A revanche exige os dois pedidos e reinicia seleção, cartas, peças, efeitos, contadores e reservas.
+- Há empate após 30 turnos completos de cada jogador ou se uma Troca completar linhas para ambos. Se apenas o oponente completar uma linha na Troca, ele vence.
 
-## 🎮 Como funciona
+O documento original de design está em [docs/jogo-da-velha-multiplayer-regras.md](docs/jogo-da-velha-multiplayer-regras.md). As escolhas que resolvem alternativas e divergências estão em [docs/implementacao-e-testes.md](docs/implementacao-e-testes.md).
 
-1. **Registro dos jogadores:** ao conectar, o cliente chama `registrarJogador`. O primeiro jogador recebe o ID 1 (`X`) e o segundo recebe o ID 2 (`O`). Uma terceira tentativa recebe `-1` (partida cheia).
-2. **Turnos alternados:** o Jogador 1 começa. O servidor só aceita a jogada do jogador da vez e somente depois que os dois jogadores estiverem registrados.
-3. **Posições do tabuleiro:** as casas são numeradas de `0` a `8`:
+## Executar
 
-   ```text
-   0 | 1 | 2
-   ---------
-   3 | 4 | 5
-   ---------
-   6 | 7 | 8
-   ```
+Requer JDK instalado (`java` e `javac` no PATH). Na raiz, compile **todos** os fontes novos:
 
-4. **Execução das jogadas:** o jogador escolhe uma casa (digitando o número no terminal ou clicando na GUI). O servidor valida a jogada (partida não encerrada, vez do jogador, posição dentro do tabuleiro e casa livre). Se for válida, atualiza o tabuleiro e passa o turno.
-5. **Atualização do tabuleiro:**
-   - **GUI:** consulta o estado automaticamente a cada segundo (*polling*).
-   - **Terminal:** consulta o estado após cada jogada e quando o usuário digita `-1`; não há atualização automática.
-6. **Revanche:** quando a partida termina (vitória ou empate), cada jogador pode chamar `solicitarReinicio`. O servidor limpa o tabuleiro, devolve o turno ao Jogador 1 e começa nova rodada quando os dois aceitam.
+```powershell
+javac -encoding UTF-8 -d build src/interfaces/*.java src/server/*.java src/client/*.java
+```
 
-## 🏗️ Arquitetura e comunicação distribuída
+Abra três terminais. No primeiro, execute o servidor; nos outros dois, um cliente em cada:
 
-A aplicação segue o modelo cliente-servidor e utiliza **Java RMI** para a comunicação.
+```powershell
+java -cp build server.ServidorJogo
+java -cp build client.ClienteJogoGUI
+java -cp build client.ClienteJogoGUI
+```
 
-O **RMI Registry** é criado dentro do próprio processo do servidor, na porta `1099`. O objeto remoto `JogoServant` é exportado na porta `1100`.
+Na interface gráfica:
 
-Ao iniciar, o servidor registra o objeto no Registry. Ao conectar, o cliente consulta o Registry uma única vez:
+1. Informe o nome. Quando ambos entrarem, selecione duas cartas com Ctrl + clique e confirme.
+2. No seu turno, clique numa casa para colocar. Cada casa mostra sua posição (0 a 8), idade, escudo e bloqueio. A peça mais antiga tem fundo amarelo.
+3. Para usar Remover, Bloqueio ou Escudo, escolha a carta na lista e clique no alvo. Para Troca, clique primeiro na sua peça e depois na adversária. Para voltar a jogar normalmente, selecione `Colocar peca`.
+4. Use o botão de Jogada dupla e clique em duas casas válidas. O relógio continua correndo durante a escolha dos alvos.
+5. Ao terminar, cada jogador clica em Revanche. As novas cartas são escolhidas antes de jogar novamente.
+
+O terminal também aceita host e token, e consulta o servidor automaticamente:
+
+```powershell
+java -cp build client.ClienteJogo
+```
+
+Comandos de exemplo (use somente cartas da sua oferta/mão e alvos válidos):
 
 ```text
-Servidor:  JogoServant ──rebind("JogoService")──► RMI Registry (porta 1099)
-
-Cliente:   1. lookup("JogoService") ──► RMI Registry
-           2. Registry devolve o stub ──► Cliente
-           3. Cliente ──(stub → RMI/JRMP sobre TCP, porta 1100)──► JogoServant
+e REMOVER TROCA        escolhe as duas cartas
+j 4                    coloca na casa 4 (digitar apenas 4 também funciona)
+c REMOVER 0            remove peça adversária da casa 0
+c BLOQUEIO 5           bloqueia a casa vazia 5
+c ESCUDO 4             protege sua peça na casa 4
+c TROCA 4 0            troca sua peça em 4 com a adversária em 0
+c JOGADA_DUPLA         ativa a dupla; depois envie duas jogadas j CASA
+r                      pede revanche
+estado                 consulta estado imediatamente
+q                      sai; o prazo de abandono continua no servidor
 ```
 
-Depois do lookup, todas as chamadas vão direto do stub ao `JogoServant`. **O Registry não participa de cada jogada.**
+## Reconectar e jogar pela rede
 
-### Componentes da comunicação
+Copie o **token privado** exibido no campo de texto da GUI ou na saída do terminal. Para recuperar a sessão, abra um cliente com o host e o token:
 
-1. **Interface remota (`IJogo`):** define os métodos que podem ser chamados remotamente:
-   - `registrarJogador(String nome)`: registra o jogador e retorna seu ID (ou `-1` se a partida estiver cheia);
-   - `realizarJogada(int jogadorId, int posicao)`: executa a jogada e retorna `true` se for válida;
-   - `obterEstadoJogo()`: retorna o estado atual (jogadores conectados, turno, pedidos de revanche e tabuleiro);
-   - `solicitarReinicio(int jogadorId)`: registra o pedido de revanche; reinicia quando ambos aceitarem.
-2. **RMI Registry:** serviço de nomes no qual o servidor registra o serviço remoto sob o nome `JogoService`, na porta `1099`. O cliente o consulta apenas para localizar o serviço.
-3. **Stub (proxy do cliente):** objeto local que representa o serviço remoto. Ao chamar um método, como `realizarJogada`, ele empacota os argumentos (*marshalling*) e envia a requisição pela rede usando TCP.
-4. **Despachante do servidor:** recebe a requisição, desempacota os parâmetros (*unmarshalling*) e encaminha a chamada ao objeto remoto. Nas versões atuais do Java, esse despacho é gerenciado pelo runtime do RMI e não exige uma classe Skeleton escrita manualmente.
-5. **Servente (`JogoServant`):** objeto remoto que mantém o estado centralizado do tabuleiro, controla os turnos e usa métodos `synchronized` para preservar a consistência do estado compartilhado.
-
-## 🚀 Como executar
-
-Na raiz do repositório, compile os fontes:
-
-```bash
-javac -d bin src/interfaces/IJogo.java src/server/*.java src/client/*.java
+```powershell
+java -cp build client.ClienteJogoGUI localhost SEU_TOKEN
+java -cp build client.ClienteJogo localhost SEU_TOKEN
 ```
 
-Em terminais separados, inicie o servidor e depois os dois clientes (o servidor deve ser iniciado primeiro):
+O token identifica a sessão; o nome informado na reconexão não altera o jogador. Reconectar depois do prazo não desfaz um abandono já registrado. O estado fica em memória e se perde ao encerrar o servidor. Não compartilhe o token nem o inclua em capturas públicas.
 
-```bash
-java -cp bin server.ServidorJogo
-java -cp bin client.ClienteJogo
-java -cp bin client.ClienteJogo
+Em LAN, use o IPv4 do servidor no lugar de `localhost`, libere TCP 1099 e 1100 no firewall e inicie o servidor anunciando seu endereço:
+
+```powershell
+java -Djava.rmi.server.hostname=192.168.1.50 -cp build server.ServidorJogo
+java -cp build client.ClienteJogoGUI 192.168.1.50
 ```
 
-No cliente de terminal, informe o nome e depois digite uma posição de `0` a `8` para jogar, ou `-1` para apenas atualizar o estado. **O cliente de terminal conecta sempre em `localhost`.**
+Substitua o IP pelo endereço real. Registry na porta 1099 localiza `JogoService`; chamadas seguintes usam diretamente o objeto exportado na porta 1100. Clientes antigos precisam ser recompilados porque a interface remota agora usa sessões e snapshots estruturados, em vez de interpretar texto.
 
-Para usar a interface gráfica, execute `client.ClienteJogoGUI` no lugar do cliente de terminal. É possível informar o host como argumento; sem argumento, será usado `localhost`:
+## Testes automatizados
 
-```bash
-java -cp bin client.ClienteJogoGUI [host]
+```powershell
+javac -encoding UTF-8 -d build src/interfaces/*.java src/server/*.java src/client/*.java tests/server/*.java tests/client/*.java
+java -cp build server.RegrasTest
+java -cp build client.GuiTest
 ```
 
-A GUI atualiza o estado por polling a cada segundo, indica quando está aguardando o segundo jogador e libera as jogadas somente quando os dois estão conectados. Ao fim da partida, cada jogador pode solicitar uma revanche.
+O primeiro comando de teste verifica regras com relógio controlado e integração TCP/JRMP, sem esperar 45 segundos reais. O teste Swing abre e fecha janelas automaticamente e exige ambiente gráfico com as portas 1099 e 1100 livres: encerre seu servidor antes de executá-lo. O roteiro manual completo e a cobertura estão em [docs/implementacao-e-testes.md](docs/implementacao-e-testes.md).
 
-### Executar os dois clientes na mesma máquina
+## Código
 
-1. Compile os fontes uma vez com o comando acima.
-2. Em um terminal, inicie o servidor:
+- `interfaces`: contrato RMI, cartas, sessão e snapshot privado do jogador.
+- `server/Partida.java`: motor das regras com relógio monotônico e sorteio injetáveis para testes.
+- `server/JogoServant.java`: serializa ações concorrentes e atualiza prazos a cada 100 ms, inclusive sem consultas dos clientes.
+- `client`: interface Swing com chamadas em segundo plano, terminal com heartbeat e apresentação compartilhada.
+- `tests`: testes executáveis sem bibliotecas externas.
 
-   ```bash
-   java -cp bin server.ServidorJogo
-   ```
-
-3. Abra outros dois terminais e execute em cada um:
-
-   ```bash
-   java -cp bin client.ClienteJogoGUI
-   ```
-
-### Executar em máquinas diferentes na mesma LAN
-
-Nesse cenário, use o cliente gráfico, que aceita o host como argumento.
-
-1. Compile o projeto nas máquinas que executarão o servidor e os clientes.
-2. Na máquina do servidor, execute `ipconfig` e anote o endereço IPv4 da interface conectada à rede, por exemplo `192.168.1.50`.
-3. Libere conexões TCP de entrada nas portas `1099` (Registry RMI) e `1100` (objeto remoto) no firewall da máquina do servidor.
-4. Inicie o servidor anunciando esse IPv4:
-
-   ```bash
-   java -Djava.rmi.server.hostname=192.168.1.50 -cp bin server.ServidorJogo
-   ```
-
-5. Em cada máquina cliente, execute a GUI passando o IPv4 do servidor:
-
-   ```bash
-   java -cp bin client.ClienteJogoGUI 192.168.1.50
-   ```
-
-As máquinas precisam conseguir se comunicar pela mesma rede local. Substitua `192.168.1.50` pelo endereço IPv4 real do servidor.
-
-## 📌 Observações
-
-- Inicie o servidor antes de abrir os clientes.
-- Os comandos acima pressupõem que o Java esteja instalado e configurado no `PATH`.
-- A partida aceita apenas dois jogadores; para jogar de novo depois de encerrar um cliente, reinicie o servidor.
-
-## 🖥️ Cliente gráfico (Java Swing)
-
-O cliente gráfico apresenta um tabuleiro 3×3 clicável, identifica o jogador e seu símbolo, mostra o estado da partida e atualiza o tabuleiro por polling a cada segundo. As chamadas RMI ocorrem em segundo plano (`SwingWorker`) para manter a interface responsiva; vitórias e empates são identificados visualmente. O cliente aguarda os dois jogadores antes de habilitar jogadas. O cliente de terminal permanece disponível.
+Use `build` nos comandos desta documentação; os `.class` antigos em `bin` não representam os fontes atuais.
