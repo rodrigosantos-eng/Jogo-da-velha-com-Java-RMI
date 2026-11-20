@@ -67,7 +67,7 @@ O objeto `EstadoJogo` contém fase, resultado, jogador solicitante, quantidade d
 **Assinatura:** `EstadoJogo obterEstado(String token) throws RemoteException`.
 
 - **Parâmetro:** `token`, credencial do jogador solicitante.
-- **Retorno:** `EstadoJogo`, construído como uma cópia independente e filtrado para o solicitante. Nenhuma oferta é transmitida. A resposta inclui apenas a mão confirmada do solicitante.
+- **Retorno:** `EstadoJogo`, construído como uma cópia independente e filtrado para o solicitante. Nenhuma oferta é transmitida. A resposta inclui a quantidade de cartas fechadas antes da seleção ou a mão confirmada do solicitante depois dela, além do estado público.
 - **Exceções:** `RemoteException` para falhas remotas; `SecurityException` para sessão inválida, inclusive token nulo.
 - **Comportamento:** atualiza os prazos, registra o contato autenticado e produz o snapshot. Portanto, consultar o estado também participa do heartbeat usado na detecção de abandono.
 
@@ -80,7 +80,15 @@ O objeto `EstadoJogo` contém fase, resultado, jogador solicitante, quantidade d
 - **Exceções:** `RemoteException` e `SecurityException`, nas condições gerais de comunicação e autenticação.
 - **Comportamento:** armazena a escolha privada após sortear a ordem das duas cartas. Cada escolha confirmada fica disponível apenas ao jogador que a fez. `confirmarLeitura(token)` registra que esse jogador já leu sua mão. Quando os dois confirmam a leitura, o servidor inicia a fase `JOGANDO` e o relógio. A leitura confirmada é preservada na reconexão.
 
-#### 3.3.4. `realizarJogada`
+#### 3.3.4. `confirmarLeitura`
+
+**Assinatura:** `boolean confirmarLeitura(String token) throws RemoteException`.
+
+- **Parâmetro** — O token autentica o jogador que leu a mão.
+- **Retorno** — `true` registra a leitura de uma mão confirmada durante `ESCOLHA`. Fora dessa fase ou antes da confirmação da mão, retorna `false`.
+- **Comportamento** — Quando o segundo jogador confirma a leitura, o servidor inicia o primeiro turno e seu relógio. A reconexão recupera o estado de leitura.
+
+#### 3.3.5. `realizarJogada`
 
 **Assinatura:** `boolean realizarJogada(String token, int posicao) throws RemoteException`.
 
@@ -89,7 +97,7 @@ O objeto `EstadoJogo` contém fase, resultado, jogador solicitante, quantidade d
 - **Exceções:** `RemoteException` e `SecurityException`.
 - **Comportamento:** coloca a peça, remove a mais antiga caso a fila ultrapasse três peças e verifica vitória. Finaliza o turno quando não houver outra colocação pendente da Jogada dupla.
 
-#### 3.3.5. `usarCarta`
+#### 3.3.6. `usarCarta`
 
 **Assinatura:** `boolean usarCarta(String token, Carta carta, int origem, int destino) throws RemoteException`.
 
@@ -108,7 +116,7 @@ O objeto `EstadoJogo` contém fase, resultado, jogador solicitante, quantidade d
 | `RENOVAR` | Casa com peça própria | Ignorado |
 | `JOGADA_DUPLA` | Ignorado; clientes enviam `-1` | Ignorado; clientes enviam `-1` |
 
-#### 3.3.6. `solicitarReinicio`
+#### 3.3.7. `solicitarReinicio`
 
 **Assinatura:** `boolean solicitarReinicio(String token) throws RemoteException`.
 
@@ -134,7 +142,7 @@ As fases organizam as operações permitidas:
 | Fase | Operações e transições principais |
 |---|---|
 | `ESPERA` | Aguarda o segundo participante; não aceita jogadas. |
-| `ESCOLHA` | Recebe as duas seleções privadas; inicia a partida quando ambas forem confirmadas. Também verifica abandono. |
+| `ESCOLHA` | Recebe as seleções privadas, disponibiliza a mão de cada jogador e aguarda as duas confirmações de leitura. Também verifica abandono. |
 | `JOGANDO` | Aceita ações do jogador da vez e processa expirações, vitória, empate e abandono. |
 | `ENCERRADA` | Recusa novas jogadas; permite consulta e negociação de revanche. |
 
@@ -180,10 +188,12 @@ As rotinas do motor mantêm os seguintes invariantes dentro das seções crític
 
 Os clientes usam polling para atualizar a apresentação. Logo, podem mostrar temporariamente uma versão anterior enquanto uma resposta ainda não chegou; a próxima ação é sempre revalidada contra o estado corrente no servidor.
 
+No Swing, a faixa fixa usa o tempo reportado pelo snapshot. A prévia de colocação e os destinos das cartas também são calculados a partir desse estado. O histórico público aciona os avisos por rodada e posição no histórico. A camada de desenho no tabuleiro deixa mouse e teclado disponíveis. Quando faltam estados intermediários para reconstruir um movimento, o cliente mostra o destaque das casas afetadas. Na reconexão, o histórico já recebido serve como ponto de partida, evitando repetir efeitos antigos.
+
 ### 4.6. Evidências de validação e alcance das garantias
 
 A suíte `tests/server/RegrasTest.java` foi executada com **432 verificações aprovadas**, cobrindo regras, autenticação, isolamento de snapshots, efeitos temporários, timeout, abandono e revanche. Na integração RMI, duas threads enviam jogadas concorrentes pelo stub para um turno comum: o teste verifica que apenas uma é aceita e que somente um turno é contabilizado. Outro cenário verifica a execução do scheduler sem consultas de clientes.
 
-O teste `tests/client/GuiTest.java` também foi aprovado com dois clientes Swing e servidor RMI real, exercitando seleção, jogadas, resultado, revanche, reconexão e aplicação de carta. O [roteiro de validação](implementacao-e-testes.md) registra também o teste dos clientes de terminal.
+O teste `tests/client/GuiTest.java` foi aprovado com dois clientes Swing e servidor RMI real. Ele exercita entrada, falhas de conexão, seleção e leitura, relógio em janela compacta, prévias, efeitos confirmados, resultado, revanche e reconexão. O [roteiro de validação](implementacao-e-testes.md) registra também o teste dos clientes de terminal.
 
 Essas garantias se aplicam à instância única de servidor em memória. A implementação não mantém persistência após encerramento do processo nem coordenação entre réplicas. O contrato também não utiliza identificadores de requisição para deduplicação: uma falha de comunicação não prova que a ação deixou de ser executada. Antes de repetir uma operação após falha, o cliente pode consultar o estado para verificar seu resultado.

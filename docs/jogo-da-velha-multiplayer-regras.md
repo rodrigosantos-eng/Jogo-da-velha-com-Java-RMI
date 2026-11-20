@@ -30,7 +30,7 @@ Jogo da velha multiplayer de 2 jogadores, com regras inovadoras para ficar mais 
 
 ### Como o jogador enxerga isso
 
-A peça mais velha de cada jogador fica visualmente marcada (esmaecida, com contorno tracejado ou um pequeno contador). Sem esse aviso, o jogador perde peças sem entender por quê, e a mecânica parece injusta em vez de estratégica. As peças podem ter também um indicador de "idade" (1, 2, 3), para ficar totalmente claro.
+No Swing, a peça mais antiga recebe a indicação **Mais antiga**. Ao focar uma casa válida com três peças em jogo, a indicação muda para **Sai nesta jogada**. Sem esse aviso, o jogador perde peças sem entender por quê, e a mecânica parece injusta em vez de estratégica. As peças podem ter também um indicador de "idade" (1, 2, 3), para ficar totalmente claro.
 
 ---
 
@@ -98,7 +98,7 @@ Para um primeiro lançamento, a jogada aleatória costuma ser suficiente.
 
 ### Detalhes que fazem diferença na experiência
 
-- O relógio começa quando o servidor inicia o turno. Os clientes apresentam as mudanças assim que recebem o novo estado, sem animações que atrasem a interação.
+- O relógio começa quando o servidor inicia o turno. O Swing apresenta o estado recebido com efeitos visuais breves. A próxima ação fica disponível conforme a fase e o turno do servidor.
 - Os dois jogadores veem o relógio do outro, para saber quando o adversário está pressionado.
 - Nos últimos 3 segundos há aviso visual e sonoro.
 - Se alguém desconecta, a partida e o relógio continuam. O jogador pode reconectar com seu token privado antes de completar 45 segundos sem contato. A ausência após esse prazo resulta em abandono. Sem essa regra, uma queda de internet vira uma forma de fugir de uma derrota.

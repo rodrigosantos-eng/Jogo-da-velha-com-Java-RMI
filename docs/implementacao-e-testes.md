@@ -16,7 +16,7 @@ O [documento de regras](jogo-da-velha-multiplayer-regras.md) registra as alterna
 | Troca com duas linhas | Empate se ambos ficarem com linha ao mesmo tempo; se apenas um tiver linha, ele vence, mesmo sendo o oponente |
 | Reconexão | 45 s desde o último contato autenticado; relógio continua. Ambos ausentes com o mesmo prazo: empate. Prazos diferentes: perde quem abandonar primeiro |
 | Revanche após empate | Alterna o jogador que começou a rodada anterior |
-| Animações | Sem animações: tabuleiro atualizado instantaneamente; o servidor inicia o próximo relógio após concluir a transição |
+| Animações | O Swing anima embaralhamento, revelação, colocações e efeitos de cartas. O servidor inicia o primeiro turno após as duas confirmações de leitura e comanda os prazos dos turnos seguintes |
 
 A quarta colocação remove a peça mais antiga somente quando há mais de três peças na fila atual. Depois de Remover, a próxima colocação pode completar novamente três peças sem expulsar outra. Não se pode colocar em uma casa ocupada contando que ela será liberada pela própria jogada; a validação ocorre antes da colocação. Durante uma dupla, a segunda colocação pode usar uma casa que a primeira liberou, respeitando bloqueios.
 
@@ -28,11 +28,18 @@ Cada operação exige um token de sessão imprevisível. `obterEstado` devolve a
 
 O timeout é processado antes de uma ação recebida fora do prazo; uma ação inválida ou o início da dupla não reinicia o relógio. O consumo da reserva é o excesso sobre os 8 s, inclusive ao usar cartas. O scheduler mantém o jogo avançando mesmo sem chamadas remotas; a linha do tempo é processada na ordem de prazos de jogada e abandono.
 
+## Interface Swing
+
+- **Entrada e reconexão.** Use nome e servidor para entrar ou token privado e servidor para reconectar. Campos obrigatórios são validados antes da chamada RMI. Se o servidor estiver indisponível ou o token for inválido, o formulário exibe a causa e oferece **Tentar novamente**. Durante a partida, a interface sinaliza a perda de conexão e continua consultando a sessão.
+- **Sorteio e leitura.** A tela de sorteio mostra quatro versos numerados, um contador de escolhas e uma opção de movimento reduzido. O guia animado explica as sete habilidades sem identificar as cartas sorteadas. Após confirmar a escolha, as duas cartas são reveladas em ordem. O relógio espera a leitura de ambos.
+- **Turno e alvos.** A faixa fixa mostra de quem é a vez, o tempo e a próxima ação. O foco de teclado e o mouse mostram uma prévia em casas válidas. Com três peças, a mais antiga recebe a indicação **Sai nesta jogada**. Troca e Recuo destacam a origem e os destinos válidos.
+- **Feedback e resultado.** O aviso central e os efeitos de carta são disparados pelo histórico confirmado. Durante o efeito, o jogador pode continuar jogando. Se o cliente perder um estado intermediário, o feedback se resume ao destaque das casas. A tela de resultado mostra o motivo, a linha vencedora quando houver e o estado do pedido de revanche, com o tabuleiro final disponível para consulta.
+
 ## Validação automatizada
 
-Execute a partir da raiz:
+Execute a partir da raiz. Para PowerShell, consulte os comandos de compilação do [README](../README.md).
 
-```powershell
+```bash
 javac -encoding UTF-8 -d build src/interfaces/*.java src/server/*.java src/client/*.java tests/server/*.java tests/client/*.java
 java -cp build server.RegrasTest
 java -cp build client.GuiTest
@@ -40,7 +47,9 @@ java -cp build client.GuiTest
 
 `RegrasTest` cobre registro, sorteio inicial, autenticação, seleção e privacidade, ações ilegais, FIFO, remoção antes de vitória, as sete cartas, validade dos escudos/bloqueios, vitória do adversário em Troca, empate por linhas simultâneas, vitória em ambas as colocações da dupla, tempo gratuito/reserva, timeout, reconexão, abandono, limite de turnos e reinicialização de revanche. Inclui chamadas concorrentes através de stubs RMI reais e isolamento de snapshots serializados. Usa relógio injetado; não precisa aguardar os prazos reais.
 
-`GuiTest` abre duas janelas Swing conectadas por RMI, seleciona cartas nos controles, faz uma sequência vencedora pelos botões do tabuleiro, verifica o resultado, solicita revanche nos dois clientes e reconecta uma janela com o token anterior. O teste também verifica o limite de duas escolhas, a contagem 2/2, o cancelamento antes de gastar uma carta, seu uso pela interface e a revelação no histórico do adversário. As portas 1099/1100 devem estar livres antes do teste Swing. Em Linux, um display Xvfb serve para essa validação. Os testes não substituem a conferência humana de áudio, aparência e rede entre computadores.
+`GuiTest` cobre entrada, servidor indisponível, token inválido, reconexão, perda de conexão durante a partida, sorteio e leitura, resultado e revanche. Também verifica a largura compacta de 440 × 400, a faixa fixa, as prévias e uma jogada durante o aviso de habilidade. Use `java -cp build client.GuiTest SEMENTE` para repetir um cenário específico. As sementes 0, 1, 2, 3, 4, 7 e 66 exercitam Bloqueio, Remover, Recuo, Jogada dupla, Escudo, Renovar e Troca, respectivamente.
+
+Para rodar `GuiTest`, deixe as portas 1099 e 1100 livres e use uma sessão gráfica ou Xvfb.
 
 ## Roteiro manual
 
@@ -57,7 +66,8 @@ java -cp build client.GuiTest
    - Jogada dupla: ative e coloque em 4 e depois 5; a vez fica com você até a segunda colocação, 0 desaparece na primeira e 2 na segunda. Não é possível usar outra carta no meio.
 5. Para conferir o relógio, deixe as duas janelas abertas e não jogue. Nos primeiros 8 s a reserva permanece em 30 s; depois diminui. Ao atingir o prazo total inicial de 38 s, surge uma jogada automática, a reserva daquele jogador fica em zero e muda o turno. Em seus turnos posteriores, ele só terá os 8 s gratuitos. Confira o aviso em âmbar e o sinal sonoro nos últimos 3 s (o áudio depende da configuração do sistema).
 6. Copie o token privado, feche uma janela e reabra em até 45 s pela tela de entrada ou com `java -cp build client.ClienteJogoGUI localhost SEU_TOKEN`. O jogador, mão e tabuleiro são preservados; o tempo não é restaurado. Repita deixando a janela fechada por mais de 45 s: o oponente vê vitória por abandono, salvo se uma vitória por linha já tiver encerrado a partida antes.
-7. Para conferir o terminal junto à GUI, abra um de cada e use os comandos do README. O terminal continua conectado e o relógio continua sendo atualizado enquanto você não digita.
+7. Reduza a janela para 440 × 400. Confirme que a faixa continua visível ao rolar até as cartas. Em uma casa livre, teste a prévia com mouse e Tab.
+8. Para conferir o terminal junto à GUI, abra um de cada e use os comandos do README. O terminal continua conectado e o relógio continua sendo atualizado enquanto você não digita.
 
 Para testes determinísticos de cartas específicas, limite de 60 turnos e timeout sem depender de sorteios/esperas, use `RegrasTest`. Para testar LAN, siga os passos de IPv4 e firewall do README; a execução automatizada local não comprova conectividade entre máquinas diferentes.
 
