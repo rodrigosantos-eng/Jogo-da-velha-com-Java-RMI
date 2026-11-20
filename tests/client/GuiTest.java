@@ -4,6 +4,7 @@ import interfaces.Carta;
 import interfaces.EstadoJogo;
 import interfaces.EstadoJogo.Fase;
 import interfaces.IJogo;
+import interfaces.Sessao;
 import server.JogoServant;
 
 import java.awt.Component;
@@ -14,6 +15,7 @@ import java.lang.reflect.Field;
 import java.rmi.registry.LocateRegistry;
 import java.rmi.server.UnicastRemoteObject;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import javax.swing.*;
@@ -26,15 +28,24 @@ public final class GuiTest {
             var remoto = (IJogo) LocateRegistry.getRegistry("127.0.0.1", 1099).lookup("JogoService");
             ClienteJogoGUI x = entrar("Jogador X");
             ClienteJogoGUI o = entrar("Jogador O");
-            String tokenX = edt(() -> campo(x, "token", JTextField.class).getText());
-            String tokenO = edt(() -> campo(o, "token", JTextField.class).getText());
-            esperar(() -> edt(() -> campo(x, "oferta", JList.class).isShowing()), "Oferta antes da seleção");
+            String tokenX = edt(() -> campo(x, "sessao", Sessao.class).token());
+            String tokenO = edt(() -> campo(o, "sessao", Sessao.class).token());
+            esperar(() -> edt(() -> botoesCartas(x).size() == 4), "Oferta antes da seleção");
             edt(() -> {
-                var oferta = campo(x, "oferta", JList.class);
-                oferta.setSelectedIndex(0);
+                var oferta = botoesCartas(x).values().stream().toList();
+                oferta.get(0).doClick();
                 verificarSemAcao(x, "Uma carta não pode ser confirmada");
-                oferta.setSelectedIndices(new int[]{0, 1, 2});
-                verificarSemAcao(x, "Três cartas não podem ser confirmadas");
+                oferta.get(1).doClick();
+                var confirmar = campo(x, "confirmar", JButton.class);
+                if (!confirmar.isEnabled() || !confirmar.getText().contains("2/2")) {
+                    throw new AssertionError("Duas escolhas habilitam a confirmação e atualizam a contagem");
+                }
+                if (oferta.get(2).isEnabled() || oferta.get(3).isEnabled()) {
+                    throw new AssertionError("O limite é de duas escolhas");
+                }
+                oferta.get(0).doClick();
+                if (!oferta.get(2).isEnabled()) throw new AssertionError("Pode desmarcar e substituir uma escolha");
+                oferta.get(1).doClick();
                 return null;
             });
             escolher(x, null);
@@ -46,8 +57,7 @@ public final class GuiTest {
                     "Primeiro jogador liberado após as duas escolhas");
             edt(() -> {
                 if (campo(segundo, "casas", JButton[].class)[0].isEnabled()
-                        || campo(primeiro, "modo", JComboBox.class).isEnabled()
-                        || campo(primeiro, "dupla", JButton.class).isEnabled()) {
+                        || botoesCartas(primeiro).values().stream().anyMatch(JButton::isEnabled)) {
                     throw new AssertionError("Jogadas fora de turno e cartas na abertura devem ficar bloqueadas");
                 }
                 return null;
@@ -66,7 +76,7 @@ public final class GuiTest {
 
             fechar(x);
             ClienteJogoGUI reconectado = abrir(tokenX);
-            esperar(() -> edt(() -> tokenX.equals(campo(reconectado, "token", JTextField.class).getText())),
+            esperar(() -> edt(() -> tokenX.equals(campo(reconectado, "sessao", Sessao.class).token())),
                     "Reconexão mantém a sessão e o token");
             ClienteJogoGUI abreRevanche = segundo == x ? reconectado : o;
             ClienteJogoGUI outro = abreRevanche == o ? reconectado : o;
@@ -81,16 +91,23 @@ public final class GuiTest {
             }
             String tokenOutro = abreRevanche == o ? tokenX : tokenO;
             if (remoto.obterEstado(tokenOutro).mao().size() != 2) throw new AssertionError("Mão do adversário");
-            var modo = campo(abreRevanche, "modo", JComboBox.class);
-            esperar(() -> edt(() -> {
-                if (!modo.isEnabled()) return false;
-                modo.setSelectedItem(escolha);
-                return true;
-            }), "Cartas liberadas no seletor");
+            clicar(edt(() -> botoesCartas(abreRevanche).get(escolha)), "Carta liberada no painel");
             int alvo = escolha == Carta.REMOVER ? 1 : 4;
+            edt(() -> {
+                if (!campo(abreRevanche, "instrucao", JLabel.class).getText().contains("clique")
+                        || !campo(abreRevanche, "cancelar", JButton.class).isVisible()) {
+                    throw new AssertionError("Seleção de alvo contextual e cancelável");
+                }
+                return null;
+            });
+            clicar(campo(abreRevanche, "cancelar", JButton.class), "Cancelar o uso sem gastar carta");
+            if (remoto.obterEstado(tokenInicial).mao().size() != 2) {
+                throw new AssertionError("O cancelamento deve preservar a carta");
+            }
+            clicar(edt(() -> botoesCartas(abreRevanche).get(escolha)), "Selecionar carta novamente");
             jogar(abreRevanche, alvo);
-            esperar(() -> edt(() -> campo(outro, "historico", JTextArea.class).getText().contains(escolha.name())),
-                    "Carta aplicada e revelada ao adversário");
+            esperar(() -> edt(() -> campo(outro, "historico", JTextArea.class).getText()
+                    .contains(ClienteJogoGUI.nomeCarta(escolha))), "Carta aplicada e revelada ao adversário");
             var finalDaAcao = remoto.obterEstado(tokenOutro);
             if (finalDaAcao.cartasAdversarias() != 1
                     || (escolha == Carta.REMOVER ? finalDaAcao.tabuleiro()[alvo] != '-'
@@ -108,26 +125,28 @@ public final class GuiTest {
     }
 
     private static ClienteJogoGUI entrar(String nome) throws Exception {
+        return entrarPeloFormulario("nome", nome);
+    }
+
+    private static ClienteJogoGUI abrir(String token) throws Exception {
+        return entrarPeloFormulario("tokenReconexao", token);
+    }
+
+    private static ClienteJogoGUI entrarPeloFormulario(String campo, String valor) throws Exception {
         List<Window> existentes = edt(() -> List.of(Window.getWindows()));
         ClienteJogoGUI.main(new String[]{"127.0.0.1"});
         esperar(() -> edt(() -> {
             for (Window janela : Window.getWindows()) {
                 if (janela instanceof JDialog dialogo && dialogo.isShowing()
                         && dialogo.getTitle().equals("Entrar no Jogo da Velha")) {
-                    var painel = encontrar(dialogo, JOptionPane.class);
-                    painel.setInputValue(nome);
-                    painel.setValue(JOptionPane.OK_OPTION);
+                    var painel = encontrar(dialogo, JOptionPane.class, null);
+                    encontrar(dialogo, JTextField.class, campo).setText(valor);
+                    painel.setValue("Entrar");
                     return true;
                 }
             }
             return false;
         }), "Diálogo de entrada");
-        return novaJanela(existentes);
-    }
-
-    private static ClienteJogoGUI abrir(String token) throws Exception {
-        List<Window> existentes = edt(() -> List.of(Window.getWindows()));
-        ClienteJogoGUI.main(new String[]{"127.0.0.1", token});
         return novaJanela(existentes);
     }
 
@@ -139,7 +158,7 @@ public final class GuiTest {
     private static ClienteJogoGUI localizarJanela(List<Window> existentes) throws Exception {
         for (Window janela : Window.getWindows()) {
             if (janela instanceof ClienteJogoGUI gui && !existentes.contains(janela) && janela.isShowing()
-                    && !campo(gui, "token", JTextField.class).getText().isEmpty()) return gui;
+                    && campo(gui, "sessao", Sessao.class) != null) return gui;
         }
         return null;
     }
@@ -160,18 +179,22 @@ public final class GuiTest {
 
     private static void escolher(ClienteJogoGUI gui, Carta preferida) throws Exception {
         var confirmar = campo(gui, "confirmar", JButton.class);
-        var oferta = campo(gui, "oferta", JList.class);
         esperar(() -> edt(() -> {
-            if (!oferta.isShowing() || oferta.getModel().getSize() != 4) return false;
-            int preferidaIndice = 0;
-            if (preferida != null) {
-                while (oferta.getModel().getElementAt(preferidaIndice) != preferida) preferidaIndice++;
-            }
-            oferta.setSelectedIndices(new int[]{preferidaIndice, preferidaIndice == 0 ? 1 : 0});
+            var botoes = botoesCartas(gui);
+            if (!confirmar.isShowing() || botoes.size() != 4) return false;
+            Carta primeira = preferida != null ? preferida : botoes.keySet().iterator().next();
+            Carta segunda = botoes.keySet().stream().filter(carta -> carta != primeira).findFirst().orElseThrow();
+            botoes.get(primeira).doClick();
+            botoes.get(segunda).doClick();
             if (!confirmar.isEnabled()) return false;
             confirmar.doClick();
             return true;
         }), "Confirmar cartas");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<Carta, JButton> botoesCartas(ClienteJogoGUI gui) throws Exception {
+        return campo(gui, "botoesCartas", Map.class);
     }
 
     private static void jogar(ClienteJogoGUI gui, int casa) throws Exception {
@@ -207,11 +230,13 @@ public final class GuiTest {
         return tipo.cast(campo.get(gui));
     }
 
-    private static <T extends Component> T encontrar(Component componente, Class<T> tipo) {
-        if (tipo.isInstance(componente)) return tipo.cast(componente);
+    private static <T extends Component> T encontrar(Component componente, Class<T> tipo, String nome) {
+        if (tipo.isInstance(componente) && (nome == null || nome.equals(componente.getName()))) {
+            return tipo.cast(componente);
+        }
         if (componente instanceof Container container) {
             for (Component filho : container.getComponents()) {
-                T resultado = encontrar(filho, tipo);
+                T resultado = encontrar(filho, tipo, nome);
                 if (resultado != null) return resultado;
             }
         }

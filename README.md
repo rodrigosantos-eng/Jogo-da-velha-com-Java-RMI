@@ -34,11 +34,11 @@ java -cp build client.ClienteJogoGUI
 
 Na interface gráfica:
 
-1. Informe o nome. Quando ambos entrarem, selecione duas cartas com Ctrl + clique e clique em **Confirmar duas cartas**.
-2. No seu turno, clique numa casa para colocar. Cada casa mostra sua posição (0 a 8), idade, escudo e bloqueio. A peça mais antiga tem fundo amarelo.
-3. Para usar Remover, Bloqueio ou Escudo, escolha a carta na lista e clique no alvo. Para Troca, clique primeiro na sua peça e depois na adversária. Para voltar a jogar normalmente, selecione `Colocar peça`.
+1. Informe o nome. Quando ambos entrarem, clique nas duas cartas que quer levar e pressione **Confirmar · 2/2**. Clique novamente em uma carta marcada para trocá-la antes de confirmar.
+2. No seu turno, clique numa casa para colocar. Cada casa mostra sua posição (0 a 8), idade, escudo e bloqueio. A etiqueta **Mais antiga** indica qual peça vai sair ao colocar uma quarta.
+3. Para usar Remover, Bloqueio ou Escudo, clique na carta no painel **Suas cartas** e clique no alvo. Para Troca, clique primeiro na sua peça e depois na adversária. Para voltar à colocação normal, clique em **Cancelar uso da carta** ou pressione Esc antes de escolher o alvo final.
 4. Use o botão de Jogada dupla e clique em duas casas válidas. O relógio continua correndo durante a escolha dos alvos.
-5. Ao terminar, cada jogador clica em Revanche. As novas cartas são escolhidas antes de jogar novamente.
+5. Ao terminar, um jogador clica em **Pedir revanche** e o outro em **Aceitar revanche**. As novas cartas são escolhidas antes de jogar novamente.
 
 O terminal também aceita host e token, e consulta o servidor automaticamente:
 
@@ -63,7 +63,7 @@ q                      sai; o prazo de abandono continua no servidor
 
 ## Reconectar e jogar pela rede
 
-Copie o **token privado** exibido no campo de texto da GUI ou na saída do terminal. Para recuperar a sessão, abra um cliente com o host e o token:
+Copie o **token privado** exibido em **Minha sessão** na GUI ou na saída do terminal. Na tela de entrada da GUI, cole o token no campo de reconexão para voltar à partida no mesmo servidor. Para recuperar a sessão, abra um cliente com o host e o token:
 
 ```powershell
 java -cp build client.ClienteJogoGUI localhost SEU_TOKEN

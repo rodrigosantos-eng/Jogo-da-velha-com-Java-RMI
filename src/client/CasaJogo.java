@@ -1,0 +1,87 @@
+package client;
+
+import java.awt.*;
+import java.awt.geom.Line2D;
+
+import static client.EstiloJogo.*;
+
+/** Casa acionável por mouse e teclado, com desenho independente do Look and Feel. */
+final class CasaJogo extends javax.swing.JButton {
+    private static final long serialVersionUID = 1L;
+    private final int posicao;
+    private char marca = '-';
+    private int idade;
+    private int escudo;
+    private boolean bloqueada;
+    private boolean vencedora;
+
+    CasaJogo(int posicao) {
+        this.posicao = posicao;
+        setPreferredSize(new Dimension(125, 105));
+        setContentAreaFilled(false);
+        setBorderPainted(false);
+        setFocusPainted(false);
+        mostrar('-', 0, 0, false, false, false);
+    }
+
+    void mostrar(char marca, int idade, int escudo, boolean bloqueada, boolean vencedora, boolean origem) {
+        this.marca = marca;
+        this.idade = idade;
+        this.escudo = escudo;
+        this.bloqueada = bloqueada;
+        this.vencedora = vencedora;
+        setSelected(origem);
+        String descricao = "Casa " + posicao + (marca == '-' ? ", vazia" : ", peça " + marca)
+                + (idade == 1 ? ", mais antiga" : idade > 1 ? ", idade " + idade : "")
+                + (escudo > 0 ? ", escudo por " + escudo + " turnos" : "")
+                + (bloqueada ? ", bloqueada" : "");
+        getAccessibleContext().setAccessibleName(descricao);
+        setToolTipText(descricao);
+        repaint();
+    }
+
+    @Override protected void paintComponent(Graphics graphics) {
+        Graphics2D g = (Graphics2D) graphics.create();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        int w = getWidth() - 1;
+        int h = getHeight() - 1;
+        boolean hover = isEnabled() && getModel().isRollover();
+        Color cor = marca == 'X' ? X : O;
+        Color fundo = vencedora || isSelected() ? new Color(22, 69, 68) : hover ? new Color(39, 65, 87) : SUPERFICIE;
+        g.setColor(fundo);
+        g.fillRoundRect(0, 0, w, h, 18, 18);
+        g.setColor(vencedora || isSelected() || isFocusOwner() || isEnabled() ? X : BORDA);
+        g.drawRoundRect(0, 0, w, h, 18, 18);
+        g.setFont(fonte(12, Font.BOLD));
+        g.setColor(SECUNDARIO);
+        g.drawString(Integer.toString(posicao), 11, 18);
+        if (marca != '-') {
+            int raio = Math.min(w, h) / 5;
+            int x = w / 2;
+            int y = h / 2 - 2;
+            g.setColor(cor);
+            g.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            if (marca == 'O') g.drawOval(x - raio, y - raio, 2 * raio, 2 * raio);
+            else {
+                g.draw(new Line2D.Double(x - raio, y - raio, x + raio, y + raio));
+                g.draw(new Line2D.Double(x - raio, y + raio, x + raio, y - raio));
+            }
+        } else if (hover) {
+            g.setColor(X);
+            g.drawString("+", w / 2 - 3, h / 2 + 4);
+        }
+        g.setColor(idade == 1 || bloqueada ? ALERTA : SECUNDARIO);
+        String rodape = bloqueada ? "Bloqueada" : idade == 1 ? "Mais antiga" : idade > 1 ? "Idade " + idade : "";
+        g.drawString(rodape, 11, h - 9);
+        if (escudo > 0) {
+            String escudoTexto = "Escudo " + escudo;
+            g.setColor(X);
+            g.drawString(escudoTexto, w - g.getFontMetrics().stringWidth(escudoTexto) - 9, 18);
+        }
+        if (isFocusOwner()) {
+            g.setColor(TEXTO);
+            g.drawRoundRect(3, 3, w - 6, h - 6, 15, 15);
+        }
+        g.dispose();
+    }
+}
