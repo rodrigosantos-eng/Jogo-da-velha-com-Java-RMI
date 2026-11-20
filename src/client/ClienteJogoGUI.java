@@ -48,6 +48,7 @@ public final class ClienteJogoGUI extends JFrame {
     private final JLabel cartasAdversarias = rotulo(VAZIO, 12, Font.PLAIN, SECUNDARIO);
     private final Botao sessaoBotao = new Botao("Minha sessão", false);
     private final TelaSorteio sorteio = new TelaSorteio(this::atualizarControles);
+    private final AvisoHabilidade avisoHabilidade = new AvisoHabilidade(sorteio::movimentoReduzido);
     private final Botao confirmar = sorteio.confirmar;
     private final Botao[] cartasFechadas = sorteio.versos;
     private final Botao voltarAoSorteio = new Botao("Voltar ao sorteio", true);
@@ -131,6 +132,7 @@ public final class ClienteJogoGUI extends JFrame {
                 encerrado = true;
                 polling.stop();
                 sorteio.interromper();
+                avisoHabilidade.encerrar();
             }
         });
         getRootPane().registerKeyboardAction(e -> cancelar.doClick(0),
@@ -207,7 +209,7 @@ public final class ClienteJogoGUI extends JFrame {
             grade.add(casa);
         }
         centro.setOpaque(false);
-        centro.add(grade, "tabuleiro");
+        centro.add(new JLayer<>(grade, avisoHabilidade), "tabuleiro");
         JPanel guia = new JPanel(new BorderLayout(0, 10));
         guia.setOpaque(false);
         guia.add(introducao, BorderLayout.CENTER);
@@ -363,6 +365,7 @@ public final class ClienteJogoGUI extends JFrame {
         conectado = true;
         aguardandoEstado = false;
 
+        avisoHabilidade.receber(novo.rodada(), novo.historico());
         List<Carta> visiveis = novo.mao();
         if (!cartasVisiveis.equals(visiveis)) montarCartas(visiveis);
         String texto = novo.historico().isEmpty() ? "As cartas usadas aparecem aqui."

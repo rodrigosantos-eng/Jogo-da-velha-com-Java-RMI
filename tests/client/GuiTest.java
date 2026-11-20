@@ -161,6 +161,10 @@ public final class GuiTest {
                     .getText().equals("Carta disponível")), "Destaque da carta disponível");
             String tokenOutro = abreRevanche == o ? tokenX : tokenO;
             if (remoto.obterEstado(tokenOutro).mao().size() != 2) throw new AssertionError("Mão do adversário");
+            edt(() -> {
+                outro.setSize(440, 480);
+                return null;
+            });
             int alvo = switch (escolha) {
                 case REMOVER -> 1;
                 case BLOQUEIO, JOGADA_DUPLA -> 4;
@@ -174,7 +178,12 @@ public final class GuiTest {
                 }
                 clicar(edt(() -> botoesCartas(abreRevanche).get(escolha)), "Selecionar carta novamente");
             }
-            jogar(abreRevanche, alvo);
+            if (escolha == Carta.JOGADA_DUPLA) {
+                verificarAvisos(abreRevanche, outro, escolha);
+                jogarDuranteAviso(abreRevanche, alvo);
+            } else {
+                jogar(abreRevanche, alvo);
+            }
             switch (escolha) {
                 case RECUO -> jogar(abreRevanche, 4);
                 case TROCA -> jogar(abreRevanche, 3);
@@ -198,7 +207,15 @@ public final class GuiTest {
             if (finalDaAcao.cartasAdversarias() != 1 || !aplicado) {
                 throw new AssertionError("Efeito da carta e contagem pública");
             }
-            jogar(outro, 5);
+            if (escolha != Carta.JOGADA_DUPLA) {
+                verificarAvisos(abreRevanche, outro, escolha);
+                long tempo = remoto.obterEstado(tokenOutro).restanteMs();
+                esperar(() -> remoto.obterEstado(tokenOutro).restanteMs() + 30 < tempo,
+                        "O relógio continua correndo durante o aviso");
+                jogarDuranteAviso(outro, 5);
+            } else {
+                jogar(outro, 5);
+            }
             edt(() -> {
                 if (botoesCartas(abreRevanche).values().stream().anyMatch(JButton::isEnabled)) {
                     throw new AssertionError("O turno adversário não libera a segunda carta na interface");
@@ -209,6 +226,16 @@ public final class GuiTest {
             jogar(outro, 1);
             esperar(() -> edt(() -> botoesCartas(abreRevanche).values().stream().anyMatch(JButton::isEnabled)),
                     "Segunda carta disponível após um turno próprio");
+            esperar(() -> edt(() -> aviso(outro).avisoAtual() == null),
+                    "O mesmo evento não é reexibido pelo polling");
+            fechar(outro);
+            ClienteJogoGUI voltou = abrir(tokenOutro);
+            esperar(() -> edt(() -> campo(voltou, "historico", JTextArea.class).getText()
+                    .contains(ClienteJogoGUI.nomeCarta(escolha))), "Reconexão recupera o histórico");
+            edt(() -> {
+                if (aviso(voltou).avisoAtual() != null) throw new AssertionError("Reconexão não repete aviso antigo");
+                return null;
+            });
             System.out.println("GuiTest: seleção, dois jogadores, vitória, revanche, reconexão e carta aprovados.");
         } finally {
             edt(() -> {
@@ -292,6 +319,34 @@ public final class GuiTest {
     @SuppressWarnings("unchecked")
     private static Map<Carta, JButton> botoesCartas(ClienteJogoGUI gui) throws Exception {
         return campo(gui, "botoesCartas", Map.class);
+    }
+
+    private static AvisoHabilidade aviso(ClienteJogoGUI gui) throws Exception {
+        return campo(gui, "avisoHabilidade", AvisoHabilidade.class);
+    }
+
+    private static void verificarAvisos(ClienteJogoGUI autor, ClienteJogoGUI adversario, Carta carta) throws Exception {
+        esperar(() -> edt(() -> {
+            var primeiro = aviso(autor).avisoAtual();
+            var segundo = aviso(adversario).avisoAtual();
+            return primeiro != null && primeiro.equals(segundo) && primeiro.carta() == carta;
+        }), "Os dois jogadores recebem o mesmo aviso confirmado");
+    }
+
+    private static void jogarDuranteAviso(ClienteJogoGUI gui, int casa) throws Exception {
+        esperar(() -> edt(() -> {
+            JButton botao = campo(gui, "casas", JButton[].class)[casa];
+            if (!botao.isEnabled() || aviso(gui).avisoAtual() == null) return false;
+            botao.scrollRectToVisible(new java.awt.Rectangle(botao.getSize()));
+            var camada = (JLayer<?>) SwingUtilities.getAncestorOfClass(JLayer.class, botao);
+            var ponto = SwingUtilities.convertPoint(botao, botao.getWidth() / 2, botao.getHeight() / 2, camada);
+            if (camada.getLayerEventMask() != 0 || !camada.getVisibleRect().contains(ponto)
+                    || SwingUtilities.getDeepestComponentAt(camada, ponto.x, ponto.y) != botao) {
+                throw new AssertionError("O aviso não deve interceptar a casa nem o teclado");
+            }
+            botao.doClick(0);
+            return true;
+        }), "É possível jogar enquanto o aviso está ativo");
     }
 
     private static void jogar(ClienteJogoGUI gui, int casa) throws Exception {

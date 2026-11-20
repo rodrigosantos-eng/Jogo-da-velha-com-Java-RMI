@@ -118,6 +118,8 @@ final class TelaSorteio extends JPanel {
         iniciar(2 * VIRADA_MS + INTERVALO_MS, true);
     }
 
+    boolean movimentoReduzido() { return movimentoReduzido.isSelected(); }
+
     boolean embaralhando() { return quadros.isRunning() && !revelando; }
     boolean revelando() { return quadros.isRunning() && revelando; }
 

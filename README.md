@@ -34,6 +34,8 @@ java -cp build client.ClienteJogoGUI
 
 Em janelas estreitas, os painéis ficam empilhados e a rolagem vertical dá acesso a todos os controles.
 
+Na interface gráfica, um aviso breve no tabuleiro identifica quem usou cada habilidade. As casas afetadas ficam destacadas e os controles continuam disponíveis durante o aviso.
+
 Na interface gráfica:
 
 1. Informe o nome. Na tela de sorteio, use **Ver guia das habilidades** para explorar as sete cartas e clique em **Rever efeito** para repetir uma demonstração, clique em dois dos quatro versos numerados e pressione **Confirmar · 2/2**. Clique novamente em uma carta marcada para trocá-la antes de confirmar. As duas cartas viram em sequência, com efeito, dica e ordem de uso. Clique em **Já li minhas habilidades**. O relógio começa após os dois jogadores confirmarem a leitura. Use **Movimento reduzido** para pular as animações da tela.
