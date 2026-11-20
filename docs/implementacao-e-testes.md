@@ -1,0 +1,67 @@
+# Decisões da implementação e roteiro de validação
+
+## Decisões sobre o documento de design
+
+O arquivo `jogo-da-velha-multiplayer-regras.md` permanece preservado. Como contém sugestões, alternativas e pontos em aberto, esta implementação fixa as seguintes escolhas:
+
+| Tema | Comportamento adotado |
+|---|---|
+| Temporizador | Híbrido: 8 s por turno + reserva individual de 30 s por partida |
+| Esgotamento | Jogada aleatória válida; não é derrota imediata. É a opção recomendada para o primeiro lançamento. A menção genérica a vitória por tempo no fluxo final não se aplica a este formato |
+| Seleção | Oferta aleatória de 4 cartas distintas dentre os 5 tipos; escolha privada de 2, independente do oponente |
+| Abertura | Cartas após **3 colocações de cada jogador**, seguindo a fase de abertura de seis turnos. A seção que permite após 2 é menos restritiva; foi priorizada a descrição explícita da abertura |
+| Limite | Empate ao completar 30 turnos por jogador. Um turno com carta conta; uma dupla conta uma vez. Uma vitória na última jogada tem prioridade sobre o empate |
+| Escudo | Vale pelos próximos 3 turnos globais completos após o turno de uso. Turnos de carta também contam; duas colocações da dupla contam um turno |
+| Bloqueio | Vale durante todo o próximo turno do oponente, inclusive ambas as colocações da dupla. Expira também se o oponente gastar o turno com carta |
+| Troca com duas linhas | Empate se ambos ficarem com linha ao mesmo tempo; se apenas um tiver linha, ele vence, mesmo sendo o oponente |
+| Reconexão | 45 s desde o último contato autenticado; relógio continua. Ambos ausentes com o mesmo prazo: empate. Prazos diferentes: perde quem abandonar primeiro |
+| Revanche após empate | Alterna o jogador que começou a rodada anterior |
+| Animações | Sem animações: tabuleiro atualizado instantaneamente; o servidor inicia o próximo relógio após concluir a transição |
+
+A quarta colocação remove a peça mais antiga somente quando há mais de três peças na fila atual. Depois de Remover, a próxima colocação pode completar novamente três peças sem expulsar outra. Não se pode colocar em uma casa ocupada contando que ela será liberada pela própria jogada; a validação ocorre antes da colocação. Durante uma dupla, a segunda colocação pode usar uma casa que a primeira liberou, respeitando bloqueios.
+
+## Garantias no servidor
+
+O servidor decide legalidade, fases, sorteios, reserva, expiração de efeitos e resultado. O cliente não determina vitória nem envia seu próprio relógio. Chamadas concorrentes e a atualização periódica de tempo usam o mesmo monitor de sincronização.
+
+Cada operação exige um token de sessão imprevisível. `obterEstado` devolve apenas a oferta/mão do solicitante, quantidade de cartas do oponente e histórico de cartas reveladas; não há endpoint público que entregue as duas mãos. Snapshots são cópias e não alteram o motor. O heartbeat vem do polling automático dos dois clientes, mesmo enquanto o terminal espera entrada.
+
+O timeout é processado antes de uma ação recebida fora do prazo; uma ação inválida ou o início da dupla não reinicia o relógio. O consumo da reserva é o excesso sobre os 8 s, inclusive ao usar cartas. O scheduler mantém o jogo avançando mesmo sem chamadas remotas; a linha do tempo é processada na ordem de prazos de jogada e abandono.
+
+## Validação automatizada
+
+Execute a partir da raiz:
+
+```powershell
+javac -encoding UTF-8 -d build src/interfaces/*.java src/server/*.java src/client/*.java tests/server/*.java tests/client/*.java
+java -cp build server.RegrasTest
+java -cp build client.GuiTest
+```
+
+`RegrasTest` cobre registro, sorteio inicial, autenticação, seleção e privacidade, ações ilegais, FIFO, remoção antes de vitória, as cinco cartas, validade dos escudos/bloqueios, vitória do adversário em Troca, empate por linhas simultâneas, vitória em ambas as colocações da dupla, tempo gratuito/reserva, timeout, reconexão, abandono, limite de turnos e reinicialização de revanche. Inclui chamadas concorrentes através de stubs RMI reais e isolamento de snapshots serializados. Usa relógio injetado; não precisa aguardar os prazos reais.
+
+`GuiTest` abre duas janelas Swing conectadas por RMI, seleciona cartas nos controles, faz uma sequência vencedora pelos botões do tabuleiro, verifica o resultado, solicita revanche nos dois clientes e reconecta uma janela com o token anterior. As portas 1099/1100 devem estar livres. Os testes não substituem a conferência humana de áudio, aparência e rede entre computadores.
+
+## Roteiro manual
+
+1. Compile e abra um servidor e duas GUIs conforme o README. Cada jogador deve ver sua própria oferta de quatro cartas e não a oferta do outro. Selecione duas em cada janela e confirme; só então o relógio começa.
+2. Para conferir vitória/revanche: quem começar joga 0, o outro 3, primeiro 1, outro 4, primeiro 2. Ambos veem o vencedor. Clique em Revanche nos dois; há nova seleção e o perdedor começa.
+3. Para conferir envelhecimento, em nova rodada faça a sequência de casas **0, 1, 2, 3, 7, 8**, alternando conforme o turno sorteado. Não importa se X ou O começou. Cada jogador terá três peças e cartas liberadas. O primeiro joga 4: sua peça em 0 desaparece, 2 passa a idade 1 e 4 a idade 3.
+4. Para conferir cartas, use revanches e selecione as cartas desejadas quando aparecerem na oferta (cada oferta contém somente quatro dos cinco tipos). Recrie a abertura do passo 3 antes de cada cenário:
+   - Remover: no primeiro turno após a abertura, apague a peça adversária de 1; a casa fica livre, a mão diminui e o adversário vê o evento. Ele pode colocar em 6 sem perder a peça de 3, pois sua fila estava com duas.
+   - Bloqueio: bloqueie a casa vazia 4; o adversário não consegue colocar nela. Depois de ele jogar em outra casa válida, a marca some.
+   - Escudo: proteja sua peça em 2; Remover/Troca do adversário contra ela são recusadas. O contador diminui a cada turno completo. Protegendo 0 e depois colocando uma quarta peça própria, 0 some mesmo com escudo.
+   - Troca: troque sua peça de 0 com a adversária de 1; ambas continuam com idade 1. Em outra rodada, troque 7 com 1: o jogador que começou ganha a linha 0-1-2.
+   - Jogada dupla: ative e coloque em 4 e depois 5; a vez fica com você até a segunda colocação, 0 desaparece na primeira e 2 na segunda. Não é possível usar outra carta no meio.
+5. Para conferir o relógio, deixe as duas janelas abertas e não jogue. Nos primeiros 8 s a reserva permanece em 30 s; depois diminui. Ao atingir o prazo total inicial de 38 s, surge uma jogada automática, a reserva daquele jogador fica em zero e muda o turno. Em seus turnos posteriores, ele só terá os 8 s gratuitos. Confira o vermelho e o aviso sonoro nos últimos 3 s (o áudio depende da configuração do sistema).
+6. Copie o token privado, feche uma janela e reabra em até 45 s com `java -cp build client.ClienteJogoGUI localhost SEU_TOKEN`. O jogador, mão e tabuleiro são preservados; o tempo não é restaurado. Repita deixando a janela fechada por mais de 45 s: o oponente vê vitória por abandono, salvo se uma vitória por linha já tiver encerrado a partida antes.
+7. Para conferir o terminal junto à GUI, abra um de cada e use os comandos do README. O terminal continua conectado e o relógio continua sendo atualizado enquanto você não digita.
+
+Para testes determinísticos de cartas específicas, limite de 60 turnos e timeout sem depender de sorteios/esperas, use `RegrasTest`. Para testar LAN, siga os passos de IPv4 e firewall do README; a execução automatizada local não comprova conectividade entre máquinas diferentes.
+## Resultado da validação nesta implementação
+
+- Compilação com JDK 22.0.2, UTF-8 e `-Xlint:all`: concluída sem erros nem avisos do compilador.
+- `server.RegrasTest`: **392 verificações aprovadas**, incluindo timeout pelo scheduler sem consultas, reserva após uso de cartas, ausência de reserva em turnos posteriores e bloqueio durante toda a dupla.
+- `client.GuiTest`: aprovado com dois clientes Swing, RMI real, seleção de cartas, sequência vencedora, resultado, revanche e reconexão.
+- `git diff --check`: sem erros de whitespace.
+- Áudio percebido pelo usuário e conectividade entre computadores na LAN permanecem como verificações manuais; não são comprovados por esses testes locais.
