@@ -92,7 +92,7 @@ O objeto `EstadoJogo` contém fase, resultado, jogador solicitante, quantidade d
 **Assinatura:** `boolean usarCarta(String token, Carta carta, int origem, int destino) throws RemoteException`.
 
 - **Parâmetros:** `token` autentica o usuário; `carta` identifica o poder; `origem` e `destino` indicam os alvos conforme a tabela abaixo.
-- **Retorno:** `true` quando o efeito é aplicado; `false` para carta nula, indisponível ou já utilizada, fase ou turno incompatível, abertura ainda não concluída, segunda carta no mesmo turno ou alvos inválidos/protegidos.
+- **Retorno:** `true` quando o efeito é aplicado; `false` para carta nula, indisponível ou já utilizada, fase ou turno incompatível, carta fora da ordem da mão ou ainda em recarga, segunda carta no mesmo turno ou alvos inválidos/protegidos.
 - **Exceções:** `RemoteException` e `SecurityException`.
 - **Comportamento:** valida os alvos antes de aplicar o efeito e consumir a carta. Registra o uso no histórico público e verifica o resultado. Todas as cartas finalizam o turno, exceto Jogada dupla, que habilita duas colocações no turno atual.
 
@@ -178,7 +178,7 @@ Os clientes usam polling para atualizar a apresentação. Logo, podem mostrar te
 
 ### 4.6. Evidências de validação e alcance das garantias
 
-A suíte `tests/server/RegrasTest.java` foi executada com **305 verificações aprovadas**, cobrindo regras, autenticação, isolamento de snapshots, efeitos temporários, timeout, abandono e revanche. Na integração RMI, duas threads enviam jogadas concorrentes pelo stub para um turno comum: o teste verifica que apenas uma é aceita e que somente um turno é contabilizado. Outro cenário verifica a execução do scheduler sem consultas de clientes.
+A suíte `tests/server/RegrasTest.java` foi executada com **320 verificações aprovadas**, cobrindo regras, autenticação, isolamento de snapshots, efeitos temporários, timeout, abandono e revanche. Na integração RMI, duas threads enviam jogadas concorrentes pelo stub para um turno comum: o teste verifica que apenas uma é aceita e que somente um turno é contabilizado. Outro cenário verifica a execução do scheduler sem consultas de clientes.
 
 O teste `tests/client/GuiTest.java` também foi aprovado com dois clientes Swing e servidor RMI real, exercitando seleção, jogadas, resultado, revanche, reconexão e aplicação de carta. O [roteiro de validação](implementacao-e-testes.md) registra também o teste dos clientes de terminal.
 

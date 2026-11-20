@@ -6,7 +6,7 @@ Dois jogadores, tabuleiro 3x3, peças que desaparecem, cinco tipos de cartas e r
 
 - Cada jogador mantém até três peças. Uma nova colocação que exceda esse máximo remove a peça mais antiga **antes** de verificar a vitória. Idade 1 indica a mais antiga; 3, a mais recente. Não existe empate por tabuleiro cheio.
 - Cada jogador recebe quatro cartas distintas sorteadas e escolhe duas secretamente. O adversário vê somente a quantidade restante; cartas usadas aparecem no histórico público.
-- As cartas são liberadas após três colocações de cada jogador (abertura completa). Exceto Jogada dupla, uma carta ocupa todo o turno. Cada carta é usada uma única vez; ações inválidas não consomem cartas nem reiniciam o relógio.
+- A primeira carta é liberada após o primeiro turno completo de quem a escolheu. Depois de usá-la, conclua mais um turno próprio para liberar a segunda. Exceto Jogada dupla, uma carta ocupa todo o turno. Cada carta é usada uma única vez; ações inválidas não consomem cartas nem reiniciam o relógio.
 - Remover apaga uma peça adversária e também a retira da fila de idade. Bloqueio impede o adversário de colocar naquela casa durante seu próximo turno inteiro. Escudo protege uma peça própria de Remover e Troca por três turnos subsequentes, mas não do envelhecimento. Troca permuta uma peça própria com uma adversária sem alterar suas idades. Jogada dupla permite duas colocações no mesmo turno, removendo por idade e verificando vitória após cada uma.
 - Cada turno tem 8 segundos gratuitos e acesso à reserva individual de 30 segundos para toda a partida. Ao esgotar o prazo, o servidor coloca aleatoriamente em casa válida. Uma dupla já ativada completa automaticamente somente as colocações pendentes. A reserva não se renova nos próximos turnos.
 - Relógios e reservas são públicos. Há aviso visual e sonoro nos últimos três segundos. As mudanças visuais são instantâneas, sem animações que consumam o tempo do próximo jogador.
@@ -34,9 +34,9 @@ java -cp build client.ClienteJogoGUI
 
 Na interface gráfica:
 
-1. Informe o nome. Quando ambos entrarem, clique nas duas cartas que quer levar e pressione **Confirmar · 2/2**. Clique novamente em uma carta marcada para trocá-la antes de confirmar.
+1. Informe o nome. Quando ambos entrarem, explore a apresentação animada das cinco habilidades, clique nas duas cartas na ordem em que quer usá-las e pressione **Confirmar · 2/2**. Clique novamente em uma carta marcada para trocá-la antes de confirmar.
 2. No seu turno, clique numa casa para colocar. Cada casa mostra sua posição (0 a 8), idade, escudo e bloqueio. Os perfis mostram quem joga com X e O, a quantidade de peças e a reserva de tempo. A etiqueta **Mais antiga** indica qual peça vai sair ao colocar uma quarta.
-3. Para usar Remover, Bloqueio ou Escudo, acompanhe as barras animadas de X e O no painel **Suas cartas**. Clique no contador para ver quantas colocações faltam. Depois de três colocações de cada lado, clique na carta na sua vez e escolha um alvo destacado. Passe o mouse sobre a carta para ver uma sugestão de uso. Para Troca, clique primeiro na sua peça e depois na adversária. Para voltar à colocação normal, clique em **Cancelar uso da carta** ou pressione Esc antes de escolher o alvo final.
+3. Para usar Remover, Bloqueio ou Escudo, acompanhe as barras animadas de X e O no painel **Suas cartas**. Clique no contador para entender a carga individual. Quando a próxima carta estiver pronta, clique nela na sua vez e escolha um alvo destacado. Passe o mouse sobre a carta para ver uma sugestão de uso. Para Troca, clique primeiro na sua peça e depois na adversária. Para voltar à colocação normal, clique em **Cancelar uso da carta** ou pressione Esc antes de escolher o alvo final.
 4. Use o botão de Jogada dupla e clique em duas casas válidas. O relógio continua correndo durante a escolha dos alvos.
 5. Ao terminar, um jogador clica em **Pedir revanche** e o outro em **Aceitar revanche**. As novas cartas são escolhidas antes de jogar novamente.
 
@@ -49,7 +49,7 @@ java -cp build client.ClienteJogo
 Comandos de exemplo (use somente cartas da sua oferta/mão e alvos válidos):
 
 ```text
-e REMOVER TROCA        escolhe as duas cartas
+e REMOVER TROCA        escolhe Remover primeiro e Troca depois
 j 4                    coloca na casa 4 (digitar apenas 4 também funciona)
 c REMOVER 0            remove peça adversária da casa 0
 c BLOQUEIO 5           bloqueia a casa vazia 5

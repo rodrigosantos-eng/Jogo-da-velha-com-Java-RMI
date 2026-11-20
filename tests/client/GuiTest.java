@@ -53,6 +53,18 @@ public final class GuiTest {
                 return nomes[0].getText().contains("Jogador X · Você")
                         && nomes[1].getText().contains("Jogador O");
             }), "Identidades dos jogadores na tela de seleção");
+            esperar(() -> edt(() -> campo(x, "introducao", JPanel.class).isShowing()),
+                    "Introdução das habilidades antes da partida");
+            edt(() -> {
+                var intro = campo(x, "introducao", IntroducaoCartas.class);
+                var titulo = IntroducaoCartas.class.getDeclaredField("titulo");
+                titulo.setAccessible(true);
+                var rotulo = (JLabel) titulo.get(intro);
+                String anterior = rotulo.getText();
+                encontrar(intro, JButton.class, "proximaHabilidade").doClick();
+                if (anterior.equals(rotulo.getText())) throw new AssertionError("Navegação entre habilidades");
+                return null;
+            });
             escolher(x, null);
             escolher(o, null);
 
@@ -68,7 +80,7 @@ public final class GuiTest {
                 return null;
             });
             esperar(() -> edt(() -> campo(primeiro, "progressoCartas", JPanel.class).isShowing()
-                    && campo(primeiro, "dicaCartas", JLabel.class).getText().contains("Abertura")),
+                    && campo(primeiro, "dicaCartas", JLabel.class).getText().contains("carregar")),
                     "Progresso de desbloqueio na abertura");
             jogar(primeiro, 0);
             esperar(() -> edt(() -> {
@@ -77,7 +89,7 @@ public final class GuiTest {
                 barras.setAccessible(true);
                 var valores = (JProgressBar[]) barras.get(painel);
                 return valores[0].getValue() + valores[1].getValue() == 100;
-            }), "Uma colocação preenche um terço da barra");
+            }), "O primeiro turno preenche a barra do jogador");
             for (int casa : new int[]{3, 1, 4, 2}) jogar(casa < 3 ? primeiro : segundo, casa);
             esperar(() -> edt(() -> campo(primeiro, "status", JLabel.class).getText().equals("Você venceu")),
                     "Tela de vitória");
@@ -106,7 +118,7 @@ public final class GuiTest {
                 jogar(casa == 0 || casa == 2 || casa == 7 ? abreRevanche : outro, casa);
             }
             esperar(() -> edt(() -> campo(abreRevanche, "tituloCartas", JLabel.class)
-                    .getText().equals("Cartas liberadas")), "Destaque após as seis colocações");
+                    .getText().equals("Carta disponível")), "Destaque da carta disponível");
             String tokenOutro = abreRevanche == o ? tokenX : tokenO;
             if (remoto.obterEstado(tokenOutro).mao().size() != 2) throw new AssertionError("Mão do adversário");
             clicar(edt(() -> botoesCartas(abreRevanche).get(escolha)), "Carta liberada no painel");
@@ -126,12 +138,25 @@ public final class GuiTest {
             jogar(abreRevanche, alvo);
             esperar(() -> edt(() -> campo(outro, "historico", JTextArea.class).getText()
                     .contains(ClienteJogoGUI.nomeCarta(escolha))), "Carta aplicada e revelada ao adversário");
+            esperar(() -> edt(() -> campo(abreRevanche, "dicaCartas", JLabel.class)
+                    .getText().contains("carregar")), "Segunda carta em recarga após o uso");
             var finalDaAcao = remoto.obterEstado(tokenOutro);
             if (finalDaAcao.cartasAdversarias() != 1
                     || (escolha == Carta.REMOVER ? finalDaAcao.tabuleiro()[alvo] != '-'
                     : finalDaAcao.bloqueios()[alvo] != finalDaAcao.jogadorId())) {
                 throw new AssertionError("Efeito da carta e contagem pública");
             }
+            jogar(outro, 5);
+            edt(() -> {
+                if (botoesCartas(abreRevanche).values().stream().anyMatch(JButton::isEnabled)) {
+                    throw new AssertionError("O turno adversário não libera a segunda carta na interface");
+                }
+                return null;
+            });
+            jogar(abreRevanche, 6);
+            jogar(outro, 0);
+            esperar(() -> edt(() -> botoesCartas(abreRevanche).values().stream().anyMatch(JButton::isEnabled)),
+                    "Segunda carta disponível após um turno próprio");
             System.out.println("GuiTest: seleção, dois jogadores, vitória, revanche, reconexão e carta aprovados.");
         } finally {
             edt(() -> {

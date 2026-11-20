@@ -9,7 +9,7 @@ O [documento de regras](jogo-da-velha-multiplayer-regras.md) registra as alterna
 | Temporizador | Híbrido: 8 s por turno + reserva individual de 30 s por partida |
 | Esgotamento | Jogada aleatória válida; não é derrota imediata. É a opção recomendada para o primeiro lançamento. A menção genérica a vitória por tempo no fluxo final não se aplica a este formato |
 | Seleção | Oferta aleatória de 4 cartas distintas dentre os 5 tipos; escolha privada de 2, independente do oponente |
-| Abertura | Cartas após **3 colocações de cada jogador**, seguindo a fase de abertura de seis turnos. A abertura explícita de seis turnos prevaleceu sobre a sugestão anterior de duas colocações por jogador |
+| Carga de cartas | A primeira carta fica pronta após um turno próprio. Depois de usar a primeira, conclua outro turno próprio para carregar a segunda. A ordem é escolhida na seleção |
 | Limite | Empate ao completar 30 turnos por jogador. Um turno com carta conta; uma dupla conta uma vez. Uma vitória na última jogada tem prioridade sobre o empate |
 | Escudo | Vale pelos próximos 3 turnos globais completos após o turno de uso. Turnos de carta também contam; duas colocações da dupla contam um turno |
 | Bloqueio | Vale durante todo o próximo turno do oponente, inclusive ambas as colocações da dupla. Expira também se o oponente gastar o turno com carta |
@@ -46,9 +46,9 @@ java -cp build client.GuiTest
 
 1. Compile e abra um servidor e duas GUIs conforme o README. Cada jogador deve ver sua própria oferta de quatro cartas e não a oferta do outro. Clique em duas cartas em cada janela, confira a contagem 2/2 e confirme; só então o relógio começa.
 2. Para conferir vitória/revanche: quem começar joga 0, o outro 3, primeiro 1, outro 4, primeiro 2. Ambos veem o vencedor. Clique em **Pedir revanche** em uma janela e em **Aceitar revanche** na outra; há nova seleção e o perdedor começa.
-3. Para conferir envelhecimento, em nova rodada faça a sequência de casas **0, 1, 2, 3, 7, 8**, alternando conforme o turno sorteado. Não importa se X ou O começou. Cada jogador terá três peças e cartas liberadas. O primeiro joga 4: sua peça em 0 desaparece, 2 passa a idade 1 e 4 a idade 3.
-4. Para conferir cartas, use revanches e selecione as cartas desejadas quando aparecerem na oferta (cada oferta contém somente quatro dos cinco tipos). Recrie a abertura do passo 3 antes de cada cenário:
-   - Remover: no primeiro turno após a abertura, apague a peça adversária de 1; a casa fica livre, a mão diminui e o adversário vê o evento. Ele pode colocar em 6 sem perder a peça de 3, pois sua fila estava com duas.
+3. Para conferir envelhecimento, em nova rodada faça a sequência de casas **0, 1, 2, 3, 7, 8**, alternando conforme o turno sorteado. Não importa se X ou O começou. Cada jogador terá três peças e sua primeira carta disponível. O primeiro joga 4: sua peça em 0 desaparece, 2 passa a idade 1 e 4 a idade 3.
+4. Para conferir cartas, use revanches e selecione primeiro a carta que deseja testar quando aparecer na oferta (cada oferta contém somente quatro dos cinco tipos). Recrie a abertura do passo 3 antes de cada cenário:
+   - Remover: no turno seguinte à sequência inicial, apague a peça adversária de 1; a casa fica livre, a mão diminui e o adversário vê o evento. Ele pode colocar em 6 sem perder a peça de 3, pois sua fila estava com duas.
    - Bloqueio: bloqueie a casa vazia 4; o adversário não consegue colocar nela. Depois de ele jogar em outra casa válida, a marca some.
    - Escudo: proteja sua peça em 2; Remover/Troca do adversário contra ela são recusadas. O contador diminui a cada turno completo. Protegendo 0 e depois colocando uma quarta peça própria, 0 some mesmo com escudo.
    - Troca: troque sua peça de 0 com a adversária de 1; ambas continuam com idade 1. Em outra rodada, troque 7 com 1: o jogador que começou ganha a linha 0-1-2.
@@ -62,7 +62,7 @@ Para testes determinísticos de cartas específicas, limite de 60 turnos e timeo
 ## Resultado da validação
 
 - Compilação dos fontes e testes com OpenJDK 21.0.13.1, UTF-8 e `-Xlint:all` concluída sem avisos.
-- `server.RegrasTest` passou com **305 verificações**, incluindo seleção privada, envelhecimento, cinco cartas, relógio com avanço simulado, abandono, empate, revanche, concorrência por RMI e scheduler.
+- `server.RegrasTest` passou com **320 verificações**, incluindo seleção privada, ordem e recarga das cartas, envelhecimento, cinco cartas, relógio com avanço simulado, abandono, empate, revanche, concorrência por RMI e scheduler.
 - `client.GuiTest` passou sob Xvfb com dois clientes Swing, seleção, vitória, revanche, reconexão e efeito de carta visível ao adversário.
 - Uma validação de processo separado executou `server.ServidorJogo` e dois clientes de terminal. Ambos escolheram cartas, completaram a abertura e receberam o histórico público de uma carta usada. A reconexão de um cliente manteve sua sessão e o histórico.
 - O aviso sonoro depende da sessão gráfica ou do terminal. A percepção do áudio e a conectividade entre computadores na LAN ficam no roteiro de validação manual.

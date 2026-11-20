@@ -116,6 +116,11 @@ public final class ClienteJogo {
         StringBuilder texto = new StringBuilder(Apresentacao.status(estado)).append('\n');
         if (estado.fase() == EstadoJogo.Fase.JOGANDO) {
             if (estado.restanteMs() <= 3_000) texto.append("Tempo acabando! ");
+            if (!estado.mao().isEmpty()) {
+                texto.append("Próxima carta: ").append(estado.mao().getFirst())
+                        .append(estado.cartasLiberadas() ? " · disponível na sua vez" : " · falta concluir um turno seu")
+                        .append('\n');
+            }
             texto.append(Apresentacao.relogio(estado)).append('\n');
         }
         if (estado.fase() == EstadoJogo.Fase.ESCOLHA && !estado.escolheuCartas()) {

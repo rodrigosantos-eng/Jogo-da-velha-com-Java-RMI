@@ -24,6 +24,7 @@ public final class RegrasTest {
     public static void main(String[] args) throws Exception {
         selecaoEPrivacidade();
         fifoEVitoria();
+        recargaDeCartas();
         removerEscudoEBloqueio();
         troca();
         dupla();
@@ -140,10 +141,7 @@ public final class RegrasTest {
 
     private static void fifoEVitoria() {
         var c = iniciar(List.of(Carta.REMOVER), List.of());
-        c.sequencia(0, 1, 2, 3);
-        verificar(!c.partida.usarCarta(c.primeiro, Carta.REMOVER, 1, -1), "Cartas bloqueadas após duas colocações de cada");
-        c.sequencia(7, 8);
-        verificar(c.estado().cartasLiberadas(), "Cartas liberadas após seis colocações");
+        c.sequencia(0, 1, 2, 3, 7, 8);
         verificar(!c.partida.realizarJogada(c.primeiro, 0), "Casa que envelheceria ainda está ocupada");
         verificar(!c.partida.realizarJogada(c.primeiro, 9), "Posição inválida recusada");
         verificar(!c.partida.realizarJogada(c.segundo, 6), "Jogada fora do turno recusada");
@@ -170,6 +168,24 @@ public final class RegrasTest {
                 && new String(estado.tabuleiro()).equals("---------") && estado.pedidosRevanche() == 0
                 && estado.mao().isEmpty() && estado.oferta().size() == 4 && estado.historico().isEmpty()
                 && estado.reservasMs()[1] == 30_000 && estado.reservasMs()[2] == 30_000, "Revanche restaura estado; perdedor começa");
+    }
+
+    private static void recargaDeCartas() {
+        var c = iniciar(List.of(Carta.BLOQUEIO, Carta.REMOVER), List.of());
+        verificar(!c.partida.usarCarta(c.primeiro, Carta.BLOQUEIO, 8, -1), "Primeira carta começa em carga");
+        c.jogar(c.primeiro, 0);
+        verificar(c.estado().cartasLiberadas() && !c.outroEstado().cartasLiberadas(), "Carga individual após um turno");
+        c.jogar(c.segundo, 1);
+        verificar(!c.partida.usarCarta(c.primeiro, Carta.REMOVER, 1, -1), "Segunda carta respeita a ordem");
+        c.usar(c.primeiro, Carta.BLOQUEIO, 8, -1);
+        verificar(!c.estado().cartasLiberadas(), "Usar a primeira reinicia a carga");
+        c.jogar(c.segundo, 2);
+        verificar(!c.partida.usarCarta(c.primeiro, Carta.REMOVER, 1, -1), "Turno adversário não carrega a segunda");
+        c.jogar(c.primeiro, 3);
+        verificar(c.estado().cartasLiberadas(), "Um novo turno próprio carrega a segunda");
+        c.jogar(c.segundo, 4);
+        c.usar(c.primeiro, Carta.REMOVER, 1, -1);
+        verificar(c.estado().mao().isEmpty() && !c.estado().cartasLiberadas(), "Mão vazia encerra o progresso");
     }
 
     private static void removerEscudoEBloqueio() {

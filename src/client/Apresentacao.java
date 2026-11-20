@@ -16,7 +16,7 @@ final class Apresentacao {
             case ESCOLHA -> estado.escolheuCartas() ? "Aguardando a escolha do adversário" : "Escolha duas cartas";
             case JOGANDO -> (estado.turno() == estado.jogadorId() ? "Sua vez" : "Vez do adversário")
                     + (estado.duplaAtiva() ? " · colocações restantes: " + estado.colocacoesRestantes()
-                    : estado.cartasLiberadas() ? "" : " · cartas após a abertura");
+                    : estado.cartasLiberadas() ? "" : "");
             case ENCERRADA -> resultado(estado);
         };
     }

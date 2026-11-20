@@ -18,7 +18,7 @@ public record EstadoJogo(
 
     public enum Resultado { SEM_RESULTADO, LINHA, EMPATE_LINHAS, LIMITE_TURNOS, ABANDONO, ABANDONO_MUTUO }
 
-    public record PerfilJogador(String nome, int colocacoes, int pecas, boolean pronto) implements Serializable {
+    public record PerfilJogador(String nome, int colocacoes, int pecas, boolean pronto, int cargaCarta) implements Serializable {
         private static final long serialVersionUID = 1L;
     }
 

@@ -14,7 +14,7 @@ import java.awt.event.WindowEvent;
 import java.rmi.registry.LocateRegistry;
 import java.util.Arrays;
 import java.util.EnumMap;
-import java.util.EnumSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
@@ -50,7 +50,9 @@ public final class ClienteJogoGUI extends JFrame {
     private final Botao tentarEntrar = new Botao("Tentar novamente", true);
     private final JPanel listaCartas = new JPanel(new GridLayout(0, 1, 0, 7));
     private final EnumMap<Carta, Botao> botoesCartas = new EnumMap<>(Carta.class);
-    private final EnumSet<Carta> escolhidas = EnumSet.noneOf(Carta.class);
+    private final transient List<Carta> escolhidas = new ArrayList<>(2);
+    private final IntroducaoCartas introducao = new IntroducaoCartas();
+    private final JPanel centro = new JPanel(new CardLayout());
     private final JPanel atividade = painel(13);
     private final JTextArea historico = new JTextArea(3, 20);
     private final Timer polling = new Timer(250, e -> consultar());
@@ -149,7 +151,10 @@ public final class ClienteJogoGUI extends JFrame {
             casas[i] = casa;
             grade.add(casa);
         }
-        painel.add(grade, BorderLayout.CENTER);
+        centro.setOpaque(false);
+        centro.add(grade, "tabuleiro");
+        centro.add(introducao, "introducao");
+        painel.add(centro, BorderLayout.CENTER);
 
         JPanel rodape = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         rodape.setOpaque(false);
@@ -259,7 +264,12 @@ public final class ClienteJogoGUI extends JFrame {
         if (novaRodada || novo.turno() != estado.turno() || !Arrays.equals(novo.turnos(), estado.turnos())) {
             limparAlvos();
         }
-        if (novaRodada) escolhidas.clear();
+        if (novaRodada) {
+            escolhidas.clear();
+            if (novo.fase() == Fase.ESCOLHA) introducao.preparar(novo.oferta());
+        }
+        ((CardLayout) centro.getLayout()).show(centro, novo.fase() == Fase.ESCOLHA ? "introducao" : "tabuleiro");
+        if (novo.fase() != Fase.ESCOLHA) introducao.encerrar();
         estado = novo;
         conectado = true;
         aguardandoEstado = false;
@@ -342,6 +352,7 @@ public final class ClienteJogoGUI extends JFrame {
 
     private void selecionarCarta(Carta carta) {
         if (escolhendo()) {
+            introducao.mostrar(carta);
             if (!escolhidas.remove(carta) && escolhidas.size() < 2) escolhidas.add(carta);
         } else if (podeUsarCartas()) {
             if (carta == Carta.JOGADA_DUPLA) {
@@ -440,8 +451,11 @@ public final class ClienteJogoGUI extends JFrame {
             Botao botao = item.getValue();
             boolean marcada = escolhendo ? escolhidas.contains(item.getKey()) : item.getKey() == cartaAtiva;
             botao.setSelected(marcada);
-            botao.setText(nomeCarta(item.getKey()) + (marcada ? "  ✓" : ""));
-            botao.setEnabled(escolhendo ? podeEscolher && (marcada || escolhidas.size() < 2) : cartasAtivas);
+            int ordem = (escolhendo ? escolhidas : estado.mao()).indexOf(item.getKey());
+            if (!escolhendo && ordem >= 0 && estado.mao().size() == 1) ordem = 1;
+            String prefixo = ordem < 0 ? "" : (ordem + 1) + "ª · ";
+            botao.setText(prefixo + nomeCarta(item.getKey()) + (marcada ? "  ✓" : ""));
+            botao.setEnabled(escolhendo ? podeEscolher && (marcada || escolhidas.size() < 2) : cartasAtivas && item.getKey() == estado.mao().getFirst());
         }
         atividade.setVisible(estado != null && (estado.fase() == Fase.JOGANDO || terminou));
         confirmar.setVisible(escolhendo);
@@ -461,7 +475,7 @@ public final class ClienteJogoGUI extends JFrame {
         instrucao.setText(instrucaoAtual());
         rodada.setText(estado == null || estado.rodada() == 0 ? "Sala multiplayer" : "Partida " + estado.rodada());
         boolean liberadas = estado != null && estado.cartasLiberadas();
-        tituloCartas.setText(escolhendo ? "Escolha suas cartas" : liberadas ? "Cartas liberadas" : "Suas cartas");
+        tituloCartas.setText(escolhendo ? "Escolha suas cartas" : liberadas ? "Carta disponível" : "Suas cartas");
         tituloCartas.setForeground(liberadas ? X : TEXTO);
         dicaCartas.setText(dicaCartas());
         cartasAdversarias.setVisible(!escolhendo && estado != null && estado.totalJogadores() == 2);
@@ -519,13 +533,13 @@ public final class ClienteJogoGUI extends JFrame {
     }
 
     private String dicaCartas() {
-        if (escolhendo()) return "Clique em duas cartas para selecioná-las.";
+        if (escolhendo()) return "Clique em duas cartas na ordem de uso.";
         if (estado == null || estado.fase() == Fase.ESPERA) return "Você escolhe suas cartas antes de jogar.";
         if (estado.fase() == Fase.ESCOLHA) return "Escolha confirmada.";
         if (estado.fase() == Fase.ENCERRADA) return "Partida encerrada.";
         if (estado.duplaAtiva()) return "Jogada dupla em andamento.";
-        if (!estado.cartasLiberadas()) return "Abertura · três colocações de cada lado.";
         if (estado.mao().isEmpty()) return "Você usou todas as suas cartas.";
+        if (!estado.cartasLiberadas()) return "Conclua um turno seu para carregar a carta.";
         if (estado.turno() != estado.jogadorId()) return "Disponíveis na sua vez.";
         if (cartaAtiva != null) return "Escolha um alvo destacado no tabuleiro.";
         return "Use uma carta ou coloque uma peça.";
@@ -575,7 +589,7 @@ public final class ClienteJogoGUI extends JFrame {
         };
     }
 
-    private static String quandoUsar(Carta carta) {
+    static String quandoUsar(Carta carta) {
         return switch (carta) {
             case REMOVER -> "Use para desfazer uma ameaça do adversário. Encerra o turno.";
             case BLOQUEIO -> "Use para fechar uma casa importante antes da próxima jogada rival. Encerra o turno.";
@@ -585,7 +599,7 @@ public final class ClienteJogoGUI extends JFrame {
         };
     }
 
-    private static String efeitoCarta(Carta carta) {
+    static String efeitoCarta(Carta carta) {
         return switch (carta) {
             case REMOVER -> "Retire uma peça adversária sem escudo.";
             case BLOQUEIO -> "Feche uma casa vazia por um turno.";

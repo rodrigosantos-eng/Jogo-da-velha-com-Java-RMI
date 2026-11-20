@@ -9,7 +9,7 @@ import static client.EstiloJogo.*;
 
 final class ProgressoCartas extends JPanel {
     private static final long serialVersionUID = 1L;
-    private static final int ETAPAS = 3;
+    private static final int ETAPAS = 1;
     private static final long DURACAO_NS = 280_000_000;
     private final Botao[] botoes = {new Botao("", false), new Botao("", false)};
     private final JProgressBar[] barras = {barra(X), barra(O)};
@@ -37,7 +37,7 @@ final class ProgressoCartas extends JPanel {
     }
 
     private static JProgressBar barra(Color cor) {
-        JProgressBar barra = new JProgressBar(0, 300);
+        JProgressBar barra = new JProgressBar(0, 100);
         barra.setForeground(cor);
         barra.setBackground(SUPERFICIE);
         barra.setBorderPainted(false);
@@ -57,10 +57,13 @@ final class ProgressoCartas extends JPanel {
         boolean nova = rodada != estado.rodada();
         boolean mudou = false;
         for (int i = 0; i < botoes.length; i++) {
-            int etapas = Math.min(ETAPAS, estado.jogadores().get(i).colocacoes());
+            int carga = estado.jogadores().get(i).cargaCarta();
+            int etapas = Math.max(0, carga);
             String marca = Apresentacao.jogador(i + 1);
-            botoes[i].setText(marca + " · " + etapas + "/" + ETAPAS);
-            botoes[i].setToolTipText(descricao(i, etapas));
+            botoes[i].setText(marca + (carga < 0 ? " · Sem cartas" : " · " + etapas + "/" + ETAPAS));
+            botoes[i].setToolTipText(descricao(i, carga));
+            botoes[i].setEnabled(carga >= 0);
+            botoes[i].setSelected(carga == 1);
             barras[i].getAccessibleContext().setAccessibleName("Abertura de " + marca);
             if (destinos[i] != etapas * 100) {
                 destinos[i] = etapas * 100;
@@ -72,7 +75,6 @@ final class ProgressoCartas extends JPanel {
         if (nova) animacao.stop();
         boolean liberou = estado.cartasLiberadas() && !liberadas;
         liberadas = estado.cartasLiberadas();
-        for (Botao botao : botoes) botao.setSelected(liberadas);
         if (!nova && (mudou || liberou)) {
             for (int i = 0; i < barras.length; i++) origens[i] = barras[i].getValue();
             inicio = System.nanoTime();
@@ -91,18 +93,17 @@ final class ProgressoCartas extends JPanel {
 
     private String descricao(int jogador, int etapas) {
         String marca = Apresentacao.jogador(jogador + 1);
-        int faltam = ETAPAS - etapas;
-        return switch (faltam) {
-            case 0 -> marca + " concluiu as três colocações.";
-            case 1 -> "Falta uma colocação de " + marca + ".";
-            default -> "Faltam " + faltam + " colocações de " + marca + ".";
+        return switch (etapas) {
+            case 1 -> marca + " tem uma carta pronta para usar na sua vez.";
+            case 0 -> "Falta um turno completo de " + marca + ".";
+            default -> marca + " usou todas as cartas.";
         };
     }
 
     private void explicar(int jogador) {
         JPopupMenu menu = new JPopupMenu();
         JLabel texto = rotulo("<html>" + descricao(jogador, destinos[jogador] / 100)
-                + "<br>As cartas liberam após três colocações de cada lado.</html>", 12, Font.PLAIN, TEXTO);
+                + "<br>Após usar a primeira carta, conclua mais um turno para liberar a segunda.</html>", 12, Font.PLAIN, TEXTO);
         texto.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
         menu.setBackground(PAINEL);
         menu.add(texto);

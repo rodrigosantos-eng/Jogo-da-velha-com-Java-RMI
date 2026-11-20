@@ -14,6 +14,9 @@ final class CasaJogo extends javax.swing.JButton {
     private int escudo;
     private boolean bloqueada;
     private boolean vencedora;
+    private final javax.swing.Timer animacao = new javax.swing.Timer(16, e -> animar());
+    private long inicio;
+    private float pulso;
 
     CasaJogo(int posicao) {
         this.posicao = posicao;
@@ -25,6 +28,12 @@ final class CasaJogo extends javax.swing.JButton {
     }
 
     void mostrar(char marca, int idade, int escudo, boolean bloqueada, boolean vencedora, boolean origem) {
+        if (this.marca != marca || this.escudo != escudo
+                || this.bloqueada != bloqueada || this.vencedora != vencedora) {
+            inicio = System.nanoTime();
+            pulso = 1;
+            animacao.restart();
+        }
         this.marca = marca;
         this.idade = idade;
         this.escudo = escudo;
@@ -40,6 +49,18 @@ final class CasaJogo extends javax.swing.JButton {
         repaint();
     }
 
+    private void animar() {
+        pulso = Math.max(0, 1 - (System.nanoTime() - inicio) / 320_000_000f);
+        repaint();
+        if (pulso == 0) animacao.stop();
+    }
+
+    @Override public void removeNotify() {
+        animacao.stop();
+        pulso = 0;
+        super.removeNotify();
+    }
+
     @Override protected void paintComponent(Graphics graphics) {
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -50,13 +71,17 @@ final class CasaJogo extends javax.swing.JButton {
         Color fundo = vencedora || isSelected() ? new Color(22, 69, 68) : hover ? new Color(39, 65, 87) : SUPERFICIE;
         g.setColor(fundo);
         g.fillRoundRect(0, 0, w, h, 18, 18);
+        if (pulso > 0) {
+            g.setColor(new Color(102, 227, 202, (int) (65 * pulso)));
+            g.fillRoundRect(0, 0, w, h, 18, 18);
+        }
         g.setColor(vencedora || isSelected() || isFocusOwner() || isEnabled() ? X : BORDA);
         g.drawRoundRect(0, 0, w, h, 18, 18);
         g.setFont(fonte(12, Font.BOLD));
         g.setColor(SECUNDARIO);
         g.drawString(Integer.toString(posicao), 11, 18);
         if (marca != '-') {
-            int raio = Math.min(w, h) / 5;
+            int raio = (int) (Math.min(w, h) / 5.0 * (1 - pulso * 0.25f));
             int x = w / 2;
             int y = h / 2 - 2;
             g.setColor(cor);

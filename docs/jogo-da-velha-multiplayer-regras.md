@@ -45,7 +45,7 @@ Antes da partida começar, existe uma fase rápida de escolha. Cada jogador vê 
 - Usar uma carta consome o turno inteiro (exceto a Jogada dupla). Esse é o custo principal e o que impede o abuso: usar poder é sempre abrir mão de posicionar uma peça.
 - Cada carta só pode ser usada uma vez.
 - Só uma carta por turno.
-- As cartas ficam disponíveis após três colocações de cada jogador, ao final da abertura. Assim a abertura não vira uma sequência de poderes sem tabuleiro.
+- A ordem da escolha define a primeira e a segunda carta. A primeira fica disponível após o primeiro turno completo do jogador. O turno de uso consome a carta e reinicia a carga. Depois dele, um novo turno próprio deve terminar para liberar a segunda.
 - Quando uma carta é usada, ela é revelada para os dois, então ambos sabem o que já foi gasto.
 
 ### Informação oculta
@@ -108,7 +108,7 @@ Para um primeiro lançamento, a jogada aleatória costuma ser suficiente.
 
 1. **Sala e escolha:** os dois entram na sala e fazem a escolha secreta das 2 cartas.
 2. **Quem começa:** sorteio na primeira partida. Nas revanches, quem perdeu começa. Depois de um empate, alterna-se quem inicia.
-3. **Fase de abertura (turnos 1 a 6):** cada um coloca 3 peças. Cartas bloqueadas, sem desaparecimento ainda. O foco é posicionamento e leitura do adversário.
+3. **Fase de abertura:** cada jogador começa com uma colocação normal. Ao concluir seu primeiro turno, carrega a primeira carta para a próxima vez que jogar.
 4. **Fase de meio de jogo:** o tabuleiro começa a girar, com peças sumindo, cartas entrando em cena e o relógio apertando. É o coração do jogo.
 5. **Final:** vitória por linha de 3 ou por abandono. Linhas simultâneas após Troca, abandono no mesmo instante e limite de turnos resultam em empate. O esgotamento do relógio do turno aciona uma colocação automática. A revanche começa após um pedido de cada jogador e abre uma nova seleção de cartas.
 
@@ -121,7 +121,7 @@ O jogador tem peças nos cantos 1 e 3, e a casa 2 completaria a linha. O advers�
 ## Regras adotadas
 
 1. **Relógio híbrido.** Cada turno tem 8 segundos gratuitos. O tempo adicional sai da reserva individual de 30 segundos para toda a partida. Ao vencer o prazo, o servidor escolhe uma casa válida ao acaso. Se uma Jogada dupla tiver sido ativada, o servidor completa apenas as colocações pendentes enquanto a partida continuar.
-2. **Escolha secreta de cartas.** Cada jogador recebe quatro cartas distintas, escolhe duas e confirma uma vez. O relógio só começa após as duas confirmações. Cada carta é descartada ao ser usada e revelada no histórico público.
+2. **Escolha secreta de cartas.** Cada jogador recebe quatro cartas distintas, escolhe duas na ordem de uso e confirma uma vez. O relógio só começa após as duas confirmações. Cada carta é descartada ao ser usada e revelada no histórico público.
 3. **Limite com empate.** A partida termina empatada ao completar 30 turnos por jogador, preservando a vitória por linha na última ação.
 
 Os comandos de execução estão no [README](../README.md). O [roteiro de validação](implementacao-e-testes.md) descreve os cenários de teste.

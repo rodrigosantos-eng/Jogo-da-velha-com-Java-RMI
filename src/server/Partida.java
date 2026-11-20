@@ -37,6 +37,7 @@ final class Partida {
         long reserva;
         int colocacoes;
         int turnos;
+        int liberarCartaNoTurno;
         boolean escolheu;
         boolean revanche;
 
@@ -50,6 +51,7 @@ final class Partida {
             reserva = RESERVA_MS;
             colocacoes = 0;
             turnos = 0;
+            liberarCartaNoTurno = 1;
             escolheu = false;
             revanche = false;
             oferta = novasCartas;
@@ -162,12 +164,14 @@ final class Partida {
 
     boolean usarCarta(String token, Carta carta, int origem, int destino) {
         Jogador jogador = contato(token);
-        if (!podeAgir(jogador) || !cartasLiberadas() || duplaAtiva
-                || carta == null || !jogador.mao.contains(carta) || !alvosValidos(carta, origem, destino)) {
+        if (!podeAgir(jogador) || duplaAtiva || !cartaLiberada(jogador)
+                || carta == null || jogador.mao.getFirst() != carta || !alvosValidos(carta, origem, destino)) {
             return false;
         }
 
-        jogador.mao.remove(carta);
+        jogador.mao.removeFirst();
+        // O turno que usa a carta termina antes de começar a recarga.
+        jogador.liberarCartaNoTurno = jogador.turnos + 2;
         int alvo = carta == Carta.JOGADA_DUPLA ? -1 : origem;
         historico.add(new UsoCarta(turno, carta, alvo, carta == Carta.TROCA ? destino : -1));
         switch (carta) {
@@ -316,7 +320,7 @@ final class Partida {
         Arrays.fill(marcas, '-');
         for (int dono = 1; dono <= totalJogadores; dono++) {
             Jogador atual = jogadores[dono];
-            perfis.add(new EstadoJogo.PerfilJogador(atual.nome, atual.colocacoes, atual.fila.size(), atual.escolheu));
+            perfis.add(new EstadoJogo.PerfilJogador(atual.nome, atual.colocacoes, atual.fila.size(), atual.escolheu, cargaCarta(atual)));
             turnos[dono] = atual.turnos;
             reservas[dono] = fase == Fase.JOGANDO && turno == dono
                     ? reservaAtual(jogador.contato) : atual.reserva;
@@ -333,13 +337,18 @@ final class Partida {
         return new EstadoJogo(fase, resultado, id, totalJogadores, turno, vencedor, rodada,
                 colocacoesRestantes, marcas, idades, escudos, bloqueios.clone(), linha, turnos, reservas,
                 fase == Fase.JOGANDO ? prazoTurno() - jogador.contato : 0,
-                cartasLiberadas(), fase == Fase.JOGANDO && duplaAtiva, jogador.escolheu, jogador.revanche, pedidos,
+                cartaLiberada(jogador), fase == Fase.JOGANDO && duplaAtiva, jogador.escolheu, jogador.revanche, pedidos,
                 jogador.oferta, List.copyOf(jogador.mao),
                 adversario == null ? 0 : adversario.mao.size(), List.copyOf(historico), List.copyOf(perfis));
     }
 
-    private boolean cartasLiberadas() {
-        return fase == Fase.JOGANDO && jogadores[1].colocacoes >= 3 && jogadores[2].colocacoes >= 3;
+    private boolean cartaLiberada(Jogador jogador) {
+        return fase == Fase.JOGANDO && cargaCarta(jogador) == 1;
+    }
+
+    private int cargaCarta(Jogador jogador) {
+        if (jogador.mao.isEmpty()) return -1;
+        return jogador.turnos >= jogador.liberarCartaNoTurno ? 1 : 0;
     }
 
     private boolean podeAgir(Jogador jogador) {
