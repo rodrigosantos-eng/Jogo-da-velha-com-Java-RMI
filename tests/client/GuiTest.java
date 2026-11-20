@@ -17,12 +17,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
+import java.util.random.RandomGenerator;
 import javax.swing.*;
 
 public final class GuiTest {
     public static void main(String[] args) throws Exception {
         var registry = LocateRegistry.createRegistry(1099);
-        try (var servente = new JogoServant()) {
+        var deslocamento = new AtomicLong();
+        var construtor = JogoServant.class.getDeclaredConstructor(int.class, LongSupplier.class, RandomGenerator.class);
+        construtor.setAccessible(true);
+        LongSupplier relogio = () -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) + deslocamento.get();
+        try (var servente = construtor.newInstance(1100, relogio, RandomGenerator.getDefault())) {
             registry.rebind("JogoService", servente);
             var remoto = (IJogo) LocateRegistry.getRegistry("127.0.0.1", 1099).lookup("JogoService");
             ClienteJogoGUI x = entrar("Jogador X");
@@ -76,7 +84,7 @@ public final class GuiTest {
                 return null;
             });
             esperar(() -> edt(() -> {
-                var janela = (JScrollPane) x.getContentPane();
+                var janela = campo(x, "janela", JScrollPane.class);
                 var confirmar = campo(x, "confirmar", JButton.class);
                 var viewport = janela.getViewport();
                 var botao = SwingUtilities.convertRectangle(confirmar.getParent(), confirmar.getBounds(), viewport.getView());
@@ -119,7 +127,35 @@ public final class GuiTest {
             esperar(() -> edt(() -> campo(primeiro, "progressoCartas", JPanel.class).isShowing()
                     && campo(primeiro, "dicaCartas", JLabel.class).getText().contains("carregar")),
                     "Progresso de desbloqueio na abertura");
+            esperar(() -> edt(() -> textoTurno(primeiro).startsWith("Sua vez · ")
+                    && textoTurno(segundo).startsWith("Vez de ")), "Faixa identifica o turno nas duas janelas");
+            edt(() -> {
+                primeiro.setSize(440, 400);
+                return null;
+            });
+            esperar(() -> edt(() -> {
+                var janela = campo(primeiro, "janela", JScrollPane.class);
+                var cartas = campo(primeiro, "tituloCartas", JLabel.class);
+                cartas.scrollRectToVisible(new java.awt.Rectangle(cartas.getSize()));
+                var faixa = campo(primeiro, "faixaPartida", FaixaPartida.class);
+                return janela.getViewport().getViewPosition().y > 0 && faixa.isShowing()
+                        && !SwingUtilities.isDescendingFrom(faixa, janela);
+            }), "Relógio permanece fixo ao rolar até as cartas em 440 × 400");
+            var tamanho = edt(() -> campo(primeiro, "faixaPartida", FaixaPartida.class).getSize());
+            deslocamento.addAndGet(remoto.obterEstado(tokenX).restanteMs() - 2_700);
+            esperar(() -> edt(() -> {
+                var faixa = campo(primeiro, "faixaPartida", FaixaPartida.class);
+                var alerta = campo(faixa, "alerta", JLabel.class);
+                return alerta.isVisible() && alerta.getText().equals("Tempo acabando")
+                        && tamanho.equals(faixa.getSize());
+            }), "Alerta visual surge sem redimensionar a faixa");
             jogar(primeiro, 0);
+            edt(() -> {
+                primeiro.setSize(960, 690);
+                return null;
+            });
+            esperar(() -> edt(() -> textoTurno(segundo).startsWith("Sua vez · ")),
+                    "Faixa acompanha a troca de turno");
             esperar(() -> edt(() -> {
                 var painel = campo(primeiro, "progressoCartas", ProgressoCartas.class);
                 var barras = ProgressoCartas.class.getDeclaredField("barras");
@@ -172,6 +208,10 @@ public final class GuiTest {
             };
             clicar(edt(() -> botoesCartas(abreRevanche).get(escolha)), "Carta liberada no painel");
             if (escolha != Carta.JOGADA_DUPLA) {
+                esperar(() -> edt(() -> {
+                    var faixa = campo(abreRevanche, "faixaPartida", FaixaPartida.class);
+                    return campo(faixa, "acao", JLabel.class).getText().startsWith(ClienteJogoGUI.nomeCarta(escolha));
+                }), "A faixa indica o alvo da habilidade");
                 clicar(campo(abreRevanche, "cancelar", JButton.class), "Cancelar o uso sem gastar carta");
                 if (remoto.obterEstado(tokenInicial).mao().size() != 2) {
                     throw new AssertionError("O cancelamento deve preservar a carta");
@@ -319,6 +359,10 @@ public final class GuiTest {
     @SuppressWarnings("unchecked")
     private static Map<Carta, JButton> botoesCartas(ClienteJogoGUI gui) throws Exception {
         return campo(gui, "botoesCartas", Map.class);
+    }
+
+    private static String textoTurno(ClienteJogoGUI gui) throws Exception {
+        return campo(campo(gui, "faixaPartida", FaixaPartida.class), "turno", JLabel.class).getText();
     }
 
     private static AvisoHabilidade aviso(ClienteJogoGUI gui) throws Exception {

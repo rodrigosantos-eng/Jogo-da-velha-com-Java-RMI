@@ -29,11 +29,8 @@ public final class ClienteJogoGUI extends JFrame {
     private final CasaJogo[] casas = new CasaJogo[9];
     private final JLabel status = rotulo("Conectando…", 24, Font.BOLD, TEXTO);
     private final JLabel instrucao = rotulo(VAZIO, 13, Font.PLAIN, SECUNDARIO);
-    private final JLabel relogio = rotulo("—", 36, Font.BOLD, TEXTO);
-    private final JPanel painelTempo = painel(13);
-    private final Component espacoTempo = Box.createVerticalStrut(9);
-    private final JLabel relogioCompacto = rotulo(VAZIO, 14, Font.BOLD, TEXTO);
-    private final JLabel donoRelogio = rotulo("Tempo do turno", 12, Font.BOLD, SECUNDARIO);
+    private final FaixaPartida faixaPartida = new FaixaPartida();
+    private final JScrollPane janela;
     private final JLabel[] nomes = {
         rotulo(VAZIO, 14, Font.BOLD, X), rotulo(VAZIO, 14, Font.BOLD, O)
     };
@@ -79,7 +76,6 @@ public final class ClienteJogoGUI extends JFrame {
     private boolean encerrado;
     private boolean conectado;
     private int versaoAcao;
-    private String avisoTurno = "";
     private String mensagemAcao = "";
     private Carta cartaAtiva;
     private int origemCarta = -1;
@@ -93,11 +89,14 @@ public final class ClienteJogoGUI extends JFrame {
         JPanel conteudo = new PainelRedimensionavel();
         conteudo.setBackground(FUNDO);
         conteudo.setBorder(new EmptyBorder(18, 22, 18, 22));
-        JScrollPane janela = new JScrollPane(conteudo, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+        janela = new JScrollPane(conteudo, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         janela.setBorder(null);
         janela.getViewport().setBackground(FUNDO);
-        setContentPane(janela);
+        JPanel raiz = new JPanel(new BorderLayout());
+        raiz.add(faixaPartida, BorderLayout.NORTH);
+        raiz.add(janela, BorderLayout.CENTER);
+        setContentPane(raiz);
         conteudo.add(montarCabecalho(), BorderLayout.NORTH);
 
         JPanel area = new JPanel(new BorderLayout(12, 12));
@@ -118,9 +117,6 @@ public final class ClienteJogoGUI extends JFrame {
                 area.remove(lateral);
                 area.add(lateral, compacto ? BorderLayout.SOUTH : BorderLayout.EAST);
                 jogador.setVisible(!compacto);
-                relogioCompacto.setVisible(compacto);
-                painelTempo.setVisible(!compacto);
-                espacoTempo.setVisible(!compacto);
                 introducao.compactar(compacto);
                 conteudo.revalidate();
                 conteudo.repaint();
@@ -194,8 +190,6 @@ public final class ClienteJogoGUI extends JFrame {
         topo.add(status);
         topo.add(Box.createVerticalStrut(4));
         topo.add(instrucao);
-        relogioCompacto.setVisible(false);
-        topo.add(relogioCompacto);
         topo.add(Box.createVerticalStrut(12));
         painel.add(topo, BorderLayout.NORTH);
 
@@ -264,15 +258,6 @@ public final class ClienteJogoGUI extends JFrame {
         };
         lateral.setOpaque(false);
         lateral.setLayout(new BoxLayout(lateral, BoxLayout.Y_AXIS));
-
-        JPanel dadosTempo = coluna();
-        dadosTempo.add(donoRelogio);
-        dadosTempo.add(relogio);
-
-        painelTempo.add(dadosTempo);
-        painelTempo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 115));
-        lateral.add(painelTempo);
-        lateral.add(espacoTempo);
 
         JPanel painelCartas = painel(13);
         JPanel cabecalhoCartas = coluna();
@@ -377,21 +362,8 @@ public final class ClienteJogoGUI extends JFrame {
             historico.setCaretPosition(texto.length());
         }
 
-        boolean jogando = novo.fase() == Fase.JOGANDO;
-        boolean urgente = jogando && novo.restanteMs() <= 3_000;
-        donoRelogio.setText(urgente ? "Tempo acabando"
-                : jogando ? "Tempo do turno de " + Apresentacao.jogador(novo.turno()) : "Tempo do turno");
-        relogio.setText(jogando ? Apresentacao.segundos(novo.restanteMs()) + " s" : "—");
-        relogio.setForeground(urgente ? ALERTA : TEXTO);
-        relogioCompacto.setText(jogando ? donoRelogio.getText() + " · " + relogio.getText() : VAZIO);
-        relogioCompacto.setForeground(urgente ? ALERTA : TEXTO);
         mostrarPerfis(novo);
         progressoCartas.mostrar(novo);
-        String turnoId = novo.rodada() + "/" + (novo.turnos()[1] + novo.turnos()[2]);
-        if (urgente && !turnoId.equals(avisoTurno)) {
-            avisoTurno = turnoId;
-            Toolkit.getDefaultToolkit().beep();
-        }
     }
 
     private void mostrarPerfis(EstadoJogo novo) {
@@ -597,7 +569,12 @@ public final class ClienteJogoGUI extends JFrame {
         status.setText(tituloEstado());
         status.setForeground(conectado && estado != null && (estado.fase() == Fase.JOGANDO && estado.turno() == estado.jogadorId()
                 || terminou && estado.vencedor() == estado.jogadorId()) ? X : TEXTO);
-        instrucao.setText(instrucaoAtual());
+        String proximaAcao = instrucaoAtual();
+        instrucao.setText(proximaAcao);
+        boolean jogando = estado != null && estado.fase() == Fase.JOGANDO;
+        status.setVisible(!jogando);
+        instrucao.setVisible(!jogando);
+        faixaPartida.mostrar(estado, conectado, proximaAcao);
         rodada.setText(estado == null || estado.rodada() == 0 ? "Sala multiplayer" : "Partida " + estado.rodada());
         boolean liberadas = estado != null && estado.cartasLiberadas();
         tituloCartas.setText(escolhendo ? "Escolha suas cartas" : liberadas ? "Carta disponível" : "Suas cartas");
@@ -645,7 +622,7 @@ public final class ClienteJogoGUI extends JFrame {
     }
 
     private String instrucaoJogada() {
-        if (estado.turno() != estado.jogadorId()) return "O adversário está escolhendo a próxima ação.";
+        if (estado.turno() != estado.jogadorId()) return "Aguarde a jogada do adversário.";
         if (estado.duplaAtiva()) return estado.colocacoesRestantes() == 2
                 ? "Jogada dupla: clique na primeira casa livre." : "Jogada dupla: clique na segunda casa livre.";
         if (cartaAtiva == null) return "Clique em uma casa livre para jogar.";
@@ -654,8 +631,8 @@ public final class ClienteJogoGUI extends JFrame {
             case BLOQUEIO -> "Bloqueio: clique na casa vazia que quer bloquear.";
             case ESCUDO -> "Escudo: clique na sua peça que quer proteger.";
             case RENOVAR -> "Renovar: clique na peça que quer tornar mais nova.";
-            case RECUO -> origemCarta < 0 ? "Recuo: clique primeiro em uma peça sua."
-                    : "Recuo: clique agora em uma casa livre.";
+            case RECUO -> origemCarta < 0 ? "Recuo: escolha a peça que quer mover."
+                    : "Recuo: escolha uma casa livre.";
             case TROCA -> origemCarta < 0 ? "Troca: clique primeiro em uma peça sua."
                     : "Troca: clique agora em uma peça adversária.";
             case JOGADA_DUPLA -> "Clique em uma casa livre.";
