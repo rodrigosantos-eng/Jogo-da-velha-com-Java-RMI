@@ -116,6 +116,8 @@ O primeiro comando de teste verifica regras com relógio controlado e integraç�
 
 ## Código
 
+Para estudar a arquitetura e seguir uma jogada de ponta a ponta, leia o [guia técnico de estudo](docs/guia-tecnico-de-estudo.md).
+
 - `interfaces`: contrato RMI, cartas, sessão e snapshot privado do jogador.
 - `server/Partida.java`: motor das regras com relógio monotônico e sorteio injetáveis para testes.
 - `server/JogoServant.java`: serializa ações concorrentes e atualiza prazos a cada 100 ms, inclusive sem consultas dos clientes.
