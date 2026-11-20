@@ -79,6 +79,7 @@ public final class ClienteJogoGUI extends JFrame {
     private String mensagemAcao = "";
     private Carta cartaAtiva;
     private int origemCarta = -1;
+    private int casaEmPrevia = -1;
 
     private ClienteJogoGUI(String host, String nome, String reconexao) {
         super("Jogo da Velha");
@@ -199,6 +200,11 @@ public final class ClienteJogoGUI extends JFrame {
             int posicao = i;
             CasaJogo casa = new CasaJogo(posicao);
             casa.addActionListener(e -> agirNaCasa(posicao));
+            casa.aoIndicarCasa(indicada -> {
+                if (indicada) casaEmPrevia = posicao;
+                else if (casaEmPrevia == posicao) casaEmPrevia = -1;
+                atualizarPrevia();
+            });
             casas[i] = casa;
             grade.add(casa);
         }
@@ -436,6 +442,7 @@ public final class ClienteJogoGUI extends JFrame {
                 usarCarta(carta, -1, -1);
                 return;
             }
+            casaEmPrevia = -1;
             cartaAtiva = cartaAtiva == carta ? null : carta;
             origemCarta = -1;
         }
@@ -443,6 +450,7 @@ public final class ClienteJogoGUI extends JFrame {
     }
 
     private void limparAlvos() {
+        casaEmPrevia = -1;
         cartaAtiva = null;
         origemCarta = -1;
     }
@@ -593,6 +601,31 @@ public final class ClienteJogoGUI extends JFrame {
                         estado.bloqueios()[i] != 0, venceu, origemCarta == i);
             }
         }
+        atualizarPrevia();
+    }
+
+    private void atualizarPrevia() {
+        boolean colocando = casaEmPrevia >= 0 && podeAgirNaCasa(casaEmPrevia)
+                && (cartaAtiva == null || estado.duplaAtiva());
+        int sai = colocando ? pecaQueSai(estado) : -1;
+        char marca = colocando ? Apresentacao.jogador(estado.jogadorId()).charAt(0) : '-';
+        for (int i = 0; i < casas.length; i++) {
+            boolean destino = origemCarta >= 0 && podeAgirNaCasa(i);
+            casas[i].mostrarPrevia(i == casaEmPrevia ? marca : '-', i == sai, destino);
+        }
+    }
+
+    private static int pecaQueSai(EstadoJogo estado) {
+        char minhaMarca = Apresentacao.jogador(estado.jogadorId()).charAt(0);
+        int quantidade = 0;
+        int antiga = -1;
+        for (int i = 0; i < estado.tabuleiro().length; i++) {
+            if (estado.tabuleiro()[i] == minhaMarca) {
+                quantidade++;
+                if (estado.idades()[i] == 1) antiga = i;
+            }
+        }
+        return quantidade == 3 ? antiga : -1;
     }
 
     private String tituloEstado() {

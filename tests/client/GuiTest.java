@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import java.util.random.RandomGenerator;
+import java.util.Random;
 import javax.swing.*;
 
 public final class GuiTest {
@@ -30,7 +31,7 @@ public final class GuiTest {
         var construtor = JogoServant.class.getDeclaredConstructor(int.class, LongSupplier.class, RandomGenerator.class);
         construtor.setAccessible(true);
         LongSupplier relogio = () -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) + deslocamento.get();
-        try (var servente = construtor.newInstance(1100, relogio, RandomGenerator.getDefault())) {
+        try (var servente = construtor.newInstance(1100, relogio, new Random(args.length == 0 ? 0 : Long.parseLong(args[0])))) {
             registry.rebind("JogoService", servente);
             var remoto = (IJogo) LocateRegistry.getRegistry("127.0.0.1", 1099).lookup("JogoService");
             ClienteJogoGUI x = entrar("Jogador X");
@@ -195,6 +196,24 @@ public final class GuiTest {
             }
             esperar(() -> edt(() -> campo(abreRevanche, "tituloCartas", JLabel.class)
                     .getText().equals("Carta disponível")), "Destaque da carta disponível");
+            esperar(() -> edt(() -> campo(abreRevanche, "casas", JButton[].class)[4].isEnabled()),
+                    "Tabuleiro atualizado antes de indicar o alvo");
+            edt(() -> {
+                indicar(abreRevanche, 4, true, false);
+                exigirDescricao(abreRevanche, 4, "prévia de ", true);
+                exigirDescricao(abreRevanche, 0, "sai nesta jogada", true);
+                indicar(abreRevanche, 4, false, false);
+                exigirDescricao(abreRevanche, 4, "prévia de ", false);
+                indicar(abreRevanche, 0, true, false);
+                exigirDescricao(abreRevanche, 0, "prévia de ", false);
+                indicar(abreRevanche, 4, true, true);
+                exigirDescricao(abreRevanche, 4, "prévia de ", true);
+                indicar(abreRevanche, 4, false, true);
+                exigirDescricao(abreRevanche, 0, "sai nesta jogada", false);
+                indicar(outro, 4, true, false);
+                exigirDescricao(outro, 4, "prévia de ", false);
+                return null;
+            });
             String tokenOutro = abreRevanche == o ? tokenX : tokenO;
             if (remoto.obterEstado(tokenOutro).mao().size() != 2) throw new AssertionError("Mão do adversário");
             edt(() -> {
@@ -212,7 +231,23 @@ public final class GuiTest {
                     var faixa = campo(abreRevanche, "faixaPartida", FaixaPartida.class);
                     return campo(faixa, "acao", JLabel.class).getText().startsWith(ClienteJogoGUI.nomeCarta(escolha));
                 }), "A faixa indica o alvo da habilidade");
+                boolean doisAlvos = escolha == Carta.TROCA || escolha == Carta.RECUO;
+                int destino = escolha == Carta.TROCA ? 3 : 4;
+                if (doisAlvos) {
+                    jogar(abreRevanche, 0);
+                    edt(() -> {
+                        var casas = campo(abreRevanche, "casas", JButton[].class);
+                        if (!casas[0].isSelected()) throw new AssertionError("Origem fica marcada");
+                        exigirDescricao(abreRevanche, destino, "destino válido", true);
+                        exigirDescricao(abreRevanche, destino, "prévia de ", false);
+                        return null;
+                    });
+                }
                 clicar(campo(abreRevanche, "cancelar", JButton.class), "Cancelar o uso sem gastar carta");
+                if (doisAlvos) edt(() -> {
+                    exigirDescricao(abreRevanche, destino, "destino válido", false);
+                    return null;
+                });
                 if (remoto.obterEstado(tokenInicial).mao().size() != 2) {
                     throw new AssertionError("O cancelamento deve preservar a carta");
                 }
@@ -227,7 +262,17 @@ public final class GuiTest {
             switch (escolha) {
                 case RECUO -> jogar(abreRevanche, 4);
                 case TROCA -> jogar(abreRevanche, 3);
-                case JOGADA_DUPLA -> jogar(abreRevanche, 6);
+                case JOGADA_DUPLA -> {
+                    esperar(() -> edt(() -> campo(abreRevanche, "casas", JButton[].class)[6].isEnabled()),
+                            "Segunda colocação da dupla disponível");
+                    edt(() -> {
+                        indicar(abreRevanche, 6, true, true);
+                        exigirDescricao(abreRevanche, 2, "sai nesta jogada", true);
+                        exigirDescricao(abreRevanche, 0, "sai nesta jogada", false);
+                        return null;
+                    });
+                    jogar(abreRevanche, 6);
+                }
                 default -> { }
             }
             esperar(() -> edt(() -> campo(outro, "historico", JTextArea.class).getText()
@@ -246,6 +291,17 @@ public final class GuiTest {
             };
             if (finalDaAcao.cartasAdversarias() != 1 || !aplicado) {
                 throw new AssertionError("Efeito da carta e contagem pública");
+            }
+            if (escolha == Carta.REMOVER || escolha == Carta.BLOQUEIO) {
+                esperar(() -> edt(() -> campo(outro, "casas", JButton[].class)[5].isEnabled()),
+                        "Cliente recebeu o turno após a carta");
+                edt(() -> {
+                    int casa = escolha == Carta.REMOVER ? 5 : 4;
+                    indicar(outro, casa, true, false);
+                    exigirDescricao(outro, casa, "prévia de ", escolha == Carta.REMOVER);
+                    for (int posicao : new int[]{1, 3, 8}) exigirDescricao(outro, posicao, "sai nesta jogada", false);
+                    return null;
+                });
             }
             if (escolha != Carta.JOGADA_DUPLA) {
                 verificarAvisos(abreRevanche, outro, escolha);
@@ -276,7 +332,7 @@ public final class GuiTest {
                 if (aviso(voltou).avisoAtual() != null) throw new AssertionError("Reconexão não repete aviso antigo");
                 return null;
             });
-            System.out.println("GuiTest: seleção, dois jogadores, vitória, revanche, reconexão e carta aprovados.");
+            System.out.println("GuiTest: seleção, dois jogadores, vitória, revanche, reconexão e carta aprovados (" + escolha + ").");
         } finally {
             edt(() -> {
                 for (Window janela : Window.getWindows()) janela.dispose();
@@ -359,6 +415,26 @@ public final class GuiTest {
     @SuppressWarnings("unchecked")
     private static Map<Carta, JButton> botoesCartas(ClienteJogoGUI gui) throws Exception {
         return campo(gui, "botoesCartas", Map.class);
+    }
+
+    private static void indicar(ClienteJogoGUI gui, int posicao, boolean entrar, boolean teclado) throws Exception {
+        var casa = campo(gui, "casas", JButton[].class)[posicao];
+        if (teclado) {
+            var evento = new java.awt.event.FocusEvent(casa, entrar
+                    ? java.awt.event.FocusEvent.FOCUS_GAINED : java.awt.event.FocusEvent.FOCUS_LOST);
+            for (var listener : casa.getFocusListeners()) {
+                if (entrar) listener.focusGained(evento);
+                else listener.focusLost(evento);
+            }
+        } else {
+            int id = entrar ? java.awt.event.MouseEvent.MOUSE_ENTERED : java.awt.event.MouseEvent.MOUSE_EXITED;
+            casa.dispatchEvent(new java.awt.event.MouseEvent(casa, id, System.currentTimeMillis(), 0, 5, 5, 0, false));
+        }
+    }
+
+    private static void exigirDescricao(ClienteJogoGUI gui, int casa, String trecho, boolean esperado) throws Exception {
+        String descricao = campo(gui, "casas", JButton[].class)[casa].getAccessibleContext().getAccessibleName();
+        if (descricao.contains(trecho) != esperado) throw new AssertionError("Descrição inesperada: " + descricao);
     }
 
     private static String textoTurno(ClienteJogoGUI gui) throws Exception {

@@ -2,6 +2,8 @@ package client;
 
 import java.awt.*;
 import java.awt.geom.Line2D;
+import java.awt.event.*;
+import java.util.function.Consumer;
 
 import static client.EstiloJogo.*;
 
@@ -10,6 +12,10 @@ final class CasaJogo extends javax.swing.JButton {
     private static final long serialVersionUID = 1L;
     private final int posicao;
     private char marca = '-';
+    private char previa = '-';
+    private boolean vaiSair;
+    private boolean destino;
+    private String descricaoBase;
     private int idade;
     private int escudo;
     private boolean bloqueada;
@@ -44,13 +50,39 @@ final class CasaJogo extends javax.swing.JButton {
         this.bloqueada = bloqueada;
         this.vencedora = vencedora;
         setSelected(origem);
-        String descricao = "Casa " + posicao + (marca == '-' ? ", vazia" : ", peça " + marca)
+        descricaoBase = "Casa " + posicao + (marca == '-' ? ", vazia" : ", peça " + marca)
                 + (idade == 1 ? ", mais antiga" : idade > 1 ? ", idade " + idade : "")
                 + (escudo > 0 ? ", escudo por " + escudo + " turnos" : "")
                 + (bloqueada ? ", bloqueada" : "");
+        atualizarDescricao();
+        repaint();
+    }
+
+    void aoIndicarCasa(Consumer<Boolean> indicar) {
+        addMouseListener(new MouseAdapter() {
+            @Override public void mouseEntered(MouseEvent e) { indicar.accept(true); }
+            @Override public void mouseExited(MouseEvent e) { indicar.accept(false); }
+        });
+        addFocusListener(new FocusAdapter() {
+            @Override public void focusGained(FocusEvent e) { indicar.accept(true); }
+            @Override public void focusLost(FocusEvent e) { indicar.accept(false); }
+        });
+    }
+
+    void mostrarPrevia(char previa, boolean vaiSair, boolean destino) {
+        if (this.previa == previa && this.vaiSair == vaiSair && this.destino == destino) return;
+        this.previa = previa;
+        this.vaiSair = vaiSair;
+        this.destino = destino;
+        atualizarDescricao();
+        repaint();
+    }
+
+    private void atualizarDescricao() {
+        String descricao = descricaoBase + (vaiSair ? ", sai nesta jogada" : "")
+                + (previa != '-' ? ", prévia de " + previa : "") + (destino ? ", destino válido" : "");
         getAccessibleContext().setAccessibleName(descricao);
         setToolTipText(descricao);
-        repaint();
     }
 
     void reagirAoClique() {
@@ -98,40 +130,44 @@ final class CasaJogo extends javax.swing.JButton {
         int h = getHeight() - 1;
         boolean hover = isEnabled() && getModel().isRollover();
         Color cor = marca == 'X' ? X : O;
-        Color fundo = vencedora || isSelected() ? new Color(22, 69, 68) : hover ? new Color(39, 65, 87) : SUPERFICIE;
+        Color fundo = vencedora || isSelected() || destino ? new Color(22, 69, 68) : hover ? new Color(39, 65, 87) : SUPERFICIE;
         g.setColor(fundo);
         g.fillRoundRect(0, 0, w, h, 18, 18);
         if (pulso > 0) {
             g.setColor(new Color(102, 227, 202, (int) (65 * pulso)));
             g.fillRoundRect(0, 0, w, h, 18, 18);
         }
-        g.setColor(vencedora || isSelected() || isFocusOwner() || isEnabled() ? X : BORDA);
-        g.drawRoundRect(0, 0, w, h, 18, 18);
+        g.setColor(vaiSair ? ALERTA : vencedora || isSelected() || isFocusOwner() || isEnabled() ? X : BORDA);
+        if (vaiSair) g.setStroke(new BasicStroke(2.5f));
+        g.drawRoundRect(1, 1, w - 2, h - 2, 18, 18);
+        g.setStroke(new BasicStroke(1));
         g.setFont(fonte(12, Font.BOLD));
         g.setColor(SECUNDARIO);
         g.drawString(Integer.toString(posicao), 11, 18);
         if (onda > 0) desenharOnda(g, X, w, h, onda);
-        if (marca != '-') {
-            if (chegada && pulso > 0) desenharOnda(g, cor, w, h, pulso);
-            double escala = chegada ? 1 - 0.48 * pulso
+        if (marca != '-' || previa != '-') {
+            if (marca != '-' && chegada && pulso > 0) desenharOnda(g, cor, w, h, pulso);
+            double escala = marca != '-' && chegada ? 1 - 0.48 * pulso
                     + 0.28 * Math.sin((1 - pulso) * Math.PI) : 1;
             int raio = (int) (Math.min(w, h) / 5.0 * escala);
             int x = w / 2;
             int y = h / 2 - 2;
-            g.setColor(cor);
+            char desenho = marca != '-' ? marca : previa;
+            Color corDesenho = desenho == 'X' ? X : O;
+            g.setColor(marca != '-' ? corDesenho
+                    : new Color(corDesenho.getRed(), corDesenho.getGreen(), corDesenho.getBlue(), 94));
             g.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            if (marca == 'O') g.drawOval(x - raio, y - raio, 2 * raio, 2 * raio);
+            if (desenho == 'O') g.drawOval(x - raio, y - raio, 2 * raio, 2 * raio);
             else {
                 g.draw(new Line2D.Double(x - raio, y - raio, x + raio, y + raio));
                 g.draw(new Line2D.Double(x - raio, y + raio, x + raio, y - raio));
             }
-        } else if (hover) {
-            g.setColor(X);
-            g.drawString("+", w / 2 - 3, h / 2 + 4);
         }
-        g.setColor(idade == 1 || bloqueada ? ALERTA : SECUNDARIO);
-        String rodape = bloqueada ? "Bloqueada" : idade == 1 ? "Mais antiga" : idade > 1 ? "Idade " + idade : "";
-        g.drawString(rodape, 11, h - 9);
+        g.setColor(vaiSair || idade == 1 || bloqueada ? ALERTA : SECUNDARIO);
+        String rodape = vaiSair ? "Sai nesta jogada" : bloqueada ? "Bloqueada" : idade == 1 ? "Mais antiga" : idade > 1 ? "Idade " + idade : "";
+        if (g.getFontMetrics().stringWidth(rodape) > w - 18) g.setFont(fonte(10, Font.BOLD));
+        g.drawString(rodape, 9, h - 9);
+        g.setFont(fonte(12, Font.BOLD));
         if (escudo > 0) {
             String escudoTexto = "Escudo " + escudo;
             g.setColor(X);
