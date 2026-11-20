@@ -15,6 +15,7 @@ final class CasaJogo extends javax.swing.JButton {
     private char previa = '-';
     private boolean vaiSair;
     private boolean destino;
+    private boolean movimentoSobreposto;
     private String descricaoBase;
     private int idade;
     private int escudo;
@@ -85,6 +86,21 @@ final class CasaJogo extends javax.swing.JButton {
         setToolTipText(descricao);
     }
 
+    void desenharPecaNaCamada(boolean naCamada) {
+        movimentoSobreposto = naCamada;
+    }
+
+    static void desenharMarca(Graphics2D g, char marca, double x, double y, double raio, float opacidade) {
+        Color cor = marca == 'X' ? X : O;
+        g.setColor(new Color(cor.getRed(), cor.getGreen(), cor.getBlue(), (int) (255 * opacidade)));
+        g.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        if (marca == 'O') g.draw(new java.awt.geom.Ellipse2D.Double(x - raio, y - raio, 2 * raio, 2 * raio));
+        else {
+            g.draw(new Line2D.Double(x - raio, y - raio, x + raio, y + raio));
+            g.draw(new Line2D.Double(x - raio, y + raio, x + raio, y - raio));
+        }
+    }
+
     void reagirAoClique() {
         inicioClique = System.nanoTime();
         onda = 1;
@@ -145,23 +161,14 @@ final class CasaJogo extends javax.swing.JButton {
         g.setColor(SECUNDARIO);
         g.drawString(Integer.toString(posicao), 11, 18);
         if (onda > 0) desenharOnda(g, X, w, h, onda);
-        if (marca != '-' || previa != '-') {
+        if ((!movimentoSobreposto && marca != '-') || previa != '-') {
             if (marca != '-' && chegada && pulso > 0) desenharOnda(g, cor, w, h, pulso);
             double escala = marca != '-' && chegada ? 1 - 0.48 * pulso
                     + 0.28 * Math.sin((1 - pulso) * Math.PI) : 1;
             int raio = (int) (Math.min(w, h) / 5.0 * escala);
             int x = w / 2;
             int y = h / 2 - 2;
-            char desenho = marca != '-' ? marca : previa;
-            Color corDesenho = desenho == 'X' ? X : O;
-            g.setColor(marca != '-' ? corDesenho
-                    : new Color(corDesenho.getRed(), corDesenho.getGreen(), corDesenho.getBlue(), 94));
-            g.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            if (desenho == 'O') g.drawOval(x - raio, y - raio, 2 * raio, 2 * raio);
-            else {
-                g.draw(new Line2D.Double(x - raio, y - raio, x + raio, y + raio));
-                g.draw(new Line2D.Double(x - raio, y + raio, x + raio, y - raio));
-            }
+            desenharMarca(g, marca != '-' ? marca : previa, x, y, raio, marca != '-' ? 1 : 0.37f);
         }
         g.setColor(vaiSair || idade == 1 || bloqueada ? ALERTA : SECUNDARIO);
         String rodape = vaiSair ? "Sai nesta jogada" : bloqueada ? "Bloqueada" : idade == 1 ? "Mais antiga" : idade > 1 ? "Idade " + idade : "";

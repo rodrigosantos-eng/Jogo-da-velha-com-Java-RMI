@@ -1,6 +1,7 @@
 package client;
 
 import interfaces.Carta;
+import interfaces.EstadoJogo;
 import interfaces.EstadoJogo.Fase;
 import interfaces.IJogo;
 import interfaces.Sessao;
@@ -191,6 +192,7 @@ public final class GuiTest {
             ler(abreRevanche);
             ler(outro);
             esperar(() -> remoto.obterEstado(tokenX).fase() == Fase.JOGANDO, "Revanche começou");
+            EstadoJogo quadroSemDuasColocacoes = remoto.obterEstado(tokenInicial);
             for (int casa : new int[]{0, 1, 2, 3, 7, 8}) {
                 jogar(casa == 0 || casa == 2 || casa == 7 ? abreRevanche : outro, casa);
             }
@@ -220,6 +222,7 @@ public final class GuiTest {
                 outro.setSize(440, 480);
                 return null;
             });
+            EstadoJogo antesDaCarta = remoto.obterEstado(tokenInicial);
             int alvo = switch (escolha) {
                 case REMOVER -> 1;
                 case BLOQUEIO, JOGADA_DUPLA -> 4;
@@ -255,7 +258,12 @@ public final class GuiTest {
             }
             if (escolha == Carta.JOGADA_DUPLA) {
                 verificarAvisos(abreRevanche, outro, escolha);
+                verificarQuadrosDaCarta(antesDaCarta, remoto.obterEstado(tokenInicial), quadroSemDuasColocacoes);
+                esperar(() -> edt(() -> textoAcao(outro).contains("2 colocações restantes")),
+                        "Adversário vê as duas colocações da Jogada dupla");
                 jogarDuranteAviso(abreRevanche, alvo);
+                esperar(() -> edt(() -> textoAcao(outro).contains("1 colocação restante")),
+                        "Contagem da dupla acompanha a primeira colocação");
             } else {
                 jogar(abreRevanche, alvo);
             }
@@ -280,6 +288,9 @@ public final class GuiTest {
             esperar(() -> edt(() -> campo(abreRevanche, "dicaCartas", JLabel.class)
                     .getText().contains("carregar")), "Segunda carta em recarga após o uso");
             var finalDaAcao = remoto.obterEstado(tokenOutro);
+            if (escolha != Carta.JOGADA_DUPLA) {
+                verificarQuadrosDaCarta(antesDaCarta, finalDaAcao, quadroSemDuasColocacoes);
+            }
             boolean aplicado = switch (escolha) {
                 case REMOVER -> finalDaAcao.tabuleiro()[alvo] == '-';
                 case BLOQUEIO -> finalDaAcao.bloqueios()[alvo] == finalDaAcao.jogadorId();
@@ -439,6 +450,27 @@ public final class GuiTest {
 
     private static String textoTurno(ClienteJogoGUI gui) throws Exception {
         return campo(campo(gui, "faixaPartida", FaixaPartida.class), "turno", JLabel.class).getText();
+    }
+
+    private static String textoAcao(ClienteJogoGUI gui) throws Exception {
+        return campo(campo(gui, "faixaPartida", FaixaPartida.class), "acao", JLabel.class).getText();
+    }
+
+    private static void verificarQuadrosDaCarta(EstadoJogo antes, EstadoJogo depois, EstadoJogo incompleto) {
+        var uso = depois.historico().getLast();
+        var efeito = EfeitoHabilidade.acompanhar(uso, antes, depois);
+        if (!efeito.corresponde(depois)) throw new AssertionError("Evento com transição completa habilita o efeito");
+        switch (uso.carta()) {
+            case REMOVER, TROCA, RECUO -> {
+                if (efeito.pecaOrigem() != antes.tabuleiro()[uso.origem()]) {
+                    throw new AssertionError("A peça animada deve vir do snapshot anterior");
+                }
+            }
+            default -> { }
+        }
+        if (EfeitoHabilidade.acompanhar(uso, incompleto, depois).corresponde(depois)) {
+            throw new AssertionError("Sem os quadros intermediários, use apenas o destaque");
+        }
     }
 
     private static AvisoHabilidade aviso(ClienteJogoGUI gui) throws Exception {

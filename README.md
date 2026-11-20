@@ -34,7 +34,7 @@ java -cp build client.ClienteJogoGUI
 
 Em janelas estreitas, os painéis ficam empilhados. A faixa de turno, tempo e próxima ação permanece visível ao rolar até as cartas.
 
-Na interface gráfica, um aviso breve no tabuleiro identifica quem usou cada habilidade. As casas afetadas ficam destacadas e os controles continuam disponíveis durante o aviso.
+Na interface gráfica, um aviso breve no tabuleiro identifica quem usou cada habilidade. Cada habilidade tem um efeito visual breve nas casas afetadas, e os controles continuam disponíveis durante o aviso. Se faltar um estado intermediário, as casas recebem apenas o destaque.
 
 Na interface gráfica:
 

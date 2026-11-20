@@ -356,7 +356,7 @@ public final class ClienteJogoGUI extends JFrame {
         conectado = true;
         aguardandoEstado = false;
 
-        avisoHabilidade.receber(novo.rodada(), novo.historico());
+        avisoHabilidade.receber(novo);
         List<Carta> visiveis = novo.mao();
         if (!cartasVisiveis.equals(visiveis)) montarCartas(visiveis);
         String texto = novo.historico().isEmpty() ? "As cartas usadas aparecem aqui."
@@ -655,9 +655,13 @@ public final class ClienteJogoGUI extends JFrame {
     }
 
     private String instrucaoJogada() {
+        if (estado.duplaAtiva()) {
+            int restantes = estado.colocacoesRestantes();
+            String contagem = restantes == 1 ? "1 colocação restante" : restantes + " colocações restantes";
+            return estado.turno() == estado.jogadorId() ? "Jogada dupla · " + contagem + ". Escolha uma casa."
+                    : "Jogada dupla de " + Apresentacao.jogador(estado.turno()) + " · " + contagem + ".";
+        }
         if (estado.turno() != estado.jogadorId()) return "Aguarde a jogada do adversário.";
-        if (estado.duplaAtiva()) return estado.colocacoesRestantes() == 2
-                ? "Jogada dupla: clique na primeira casa livre." : "Jogada dupla: clique na segunda casa livre.";
         if (cartaAtiva == null) return "Clique em uma casa livre para jogar.";
         return switch (cartaAtiva) {
             case REMOVER -> "Remover: clique em uma peça adversária sem escudo.";
