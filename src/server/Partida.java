@@ -39,6 +39,7 @@ final class Partida {
         int turnos;
         int liberarCartaNoTurno;
         boolean escolheu;
+        boolean leuCartas;
         boolean revanche;
 
         Jogador(int id, String nome) {
@@ -53,6 +54,7 @@ final class Partida {
             turnos = 0;
             liberarCartaNoTurno = 1;
             escolheu = false;
+            leuCartas = false;
             revanche = false;
             oferta = novasCartas;
             mao.clear();
@@ -86,8 +88,6 @@ final class Partida {
     private int vencedor;
     private int colocacoesRestantes;
     private boolean duplaAtiva;
-    static final long REVELACAO_MS = 1_500;
-    private long inicioAposRevelacao = Long.MAX_VALUE;
     private long inicioTurno;
 
     Partida(LongSupplier relogio, RandomGenerator sorteio) {
@@ -118,7 +118,6 @@ final class Partida {
         colocacoesRestantes = 0;
         resultado = Resultado.SEM_RESULTADO;
         fase = Fase.ESCOLHA;
-        inicioAposRevelacao = Long.MAX_VALUE;
         duplaAtiva = false;
         for (int id = 1; id <= 2; id++) {
             List<Carta> baralho = new ArrayList<>(List.of(Carta.values()));
@@ -151,8 +150,16 @@ final class Partida {
         jogador.mao.add(jogador.oferta.get(segunda - 1));
         if (sorteio.nextBoolean()) Collections.swap(jogador.mao, 0, 1);
         jogador.escolheu = true;
-        if (jogadores[outro(jogador.sessao.jogadorId())].escolheu) {
-            inicioAposRevelacao = jogador.contato + REVELACAO_MS;
+        return true;
+    }
+
+    boolean confirmarLeitura(String token) {
+        Jogador jogador = contato(token);
+        if (fase != Fase.ESCOLHA || !jogador.escolheu) return false;
+        jogador.leuCartas = true;
+        if (jogadores[outro(jogador.sessao.jogadorId())].leuCartas) {
+            fase = Fase.JOGANDO;
+            iniciarTurno(jogador.contato);
         }
         return true;
     }
@@ -282,11 +289,6 @@ final class Partida {
             long prazoO = jogadores[2].contato + ABANDONO_MS;
             long abandono = Math.min(prazoX, prazoO);
             long jogada = fase == Fase.JOGANDO ? prazoTurno() : Long.MAX_VALUE;
-            if (fase == Fase.ESCOLHA && agora >= inicioAposRevelacao && inicioAposRevelacao < abandono) {
-                fase = Fase.JOGANDO;
-                iniciarTurno(inicioAposRevelacao);
-                continue;
-            }
             if (agora < Math.min(abandono, jogada)) break;
             if (abandono <= jogada) {
                 if (fase == Fase.JOGANDO) {
@@ -339,7 +341,7 @@ final class Partida {
         Arrays.fill(marcas, '-');
         for (int dono = 1; dono <= totalJogadores; dono++) {
             Jogador atual = jogadores[dono];
-            perfis.add(new EstadoJogo.PerfilJogador(atual.nome, atual.colocacoes, atual.fila.size(), atual.escolheu, cargaCarta(atual)));
+            perfis.add(new EstadoJogo.PerfilJogador(atual.nome, atual.colocacoes, atual.fila.size(), atual.escolheu, atual.leuCartas, cargaCarta(atual)));
             turnos[dono] = atual.turnos;
             reservas[dono] = fase == Fase.JOGANDO && turno == dono
                     ? reservaAtual(jogador.contato) : atual.reserva;
@@ -356,7 +358,7 @@ final class Partida {
         return new EstadoJogo(fase, resultado, id, totalJogadores, turno, vencedor, rodada,
                 colocacoesRestantes, marcas, idades, escudos, bloqueios.clone(), linha, turnos, reservas,
                 fase == Fase.JOGANDO ? prazoTurno() - jogador.contato : 0,
-                cartaLiberada(jogador), fase == Fase.JOGANDO && duplaAtiva, jogador.escolheu, jogador.revanche, pedidos,
+                cartaLiberada(jogador), fase == Fase.JOGANDO && duplaAtiva, jogador.escolheu, jogador.leuCartas, jogador.revanche, pedidos,
                 fase == Fase.ESCOLHA && !jogador.escolheu ? jogador.oferta.size() : 0,
                 List.copyOf(jogador.mao),
                 adversario == null ? 0 : adversario.mao.size(), List.copyOf(historico), List.copyOf(perfis));

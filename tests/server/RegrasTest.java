@@ -48,7 +48,6 @@ public final class RegrasTest {
         final String primeiro;
         final String segundo;
         long agora;
-        long deslocamento;
 
         Cenario(long seed) {
             this(new Random(seed) {
@@ -57,7 +56,7 @@ public final class RegrasTest {
         }
 
         Cenario(Random sorteio) {
-            partida = new Partida(() -> agora + deslocamento, sorteio);
+            partida = new Partida(() -> agora, sorteio);
             x = partida.conectar("X", null);
             o = partida.conectar("O", null);
             primeiro = partida.obterEstado(x.token()).turno() == 1 ? x.token() : o.token();
@@ -94,7 +93,10 @@ public final class RegrasTest {
     }
 
     private static void iniciarAposRevelacao(Cenario c) {
-        c.deslocamento = Partida.REVELACAO_MS;
+        verificar(c.partida.confirmarLeitura(c.primeiro), "Primeiro jogador confirma a leitura");
+        verificar(c.estado().fase() == Fase.ESCOLHA && c.estado().restanteMs() == 0,
+                "Relógio aguarda a confirmação dos dois");
+        verificar(c.partida.confirmarLeitura(c.segundo), "Segundo jogador confirma a leitura");
         verificar(c.estado().fase() == Fase.JOGANDO, "Partida começa depois da revelação");
         c.outroEstado();
     }
@@ -141,6 +143,7 @@ public final class RegrasTest {
         var oferta = oferta(c.partida, c.primeiro);
         verificar(new HashSet<>(oferta).size() == 4 && c.estado().fase() == Fase.ESCOLHA, "Oferta com quatro cartas distintas");
         verificar(c.estado().restanteMs() == 0, "Relógio parado durante a seleção");
+        verificar(!c.partida.confirmarLeitura(c.primeiro), "Leitura exige mão confirmada");
         verificar(!c.partida.escolherCartas(c.primeiro, 1, 1), "Seleção duplicada recusada");
         verificar(!c.partida.escolherCartas(c.primeiro, 0, 1), "Posição zero recusada");
         verificar(!c.partida.escolherCartas(c.primeiro, 1, 5), "Posição fora da oferta recusada");
@@ -458,7 +461,7 @@ public final class RegrasTest {
         var registry = LocateRegistry.createRegistry(1099);
         try (var servente = new JogoServant(0, () -> {
             long instante = tempo.get();
-            if (instante > Partida.REVELACAO_MS && Thread.currentThread().getName().equals("relogio-partida")) ticks.countDown();
+            if (instante > 0 && Thread.currentThread().getName().equals("relogio-partida")) ticks.countDown();
             return instante;
         }, new Random(2))) {
             registry.rebind("JogoService", servente);
@@ -469,7 +472,9 @@ public final class RegrasTest {
                 verificar(remoto.obterEstado(sessao.token()).quantidadeCartasFechadas() == 4, "Oferta fechada via RMI");
                 verificar(remoto.escolherCartas(sessao.token(), 1, 2), "Seleção via RMI");
             }
-            tempo.set(Partida.REVELACAO_MS);
+            verificar(remoto.confirmarLeitura(x.token()), "Leitura do primeiro via RMI");
+            verificar(remoto.obterEstado(o.token()).fase() == Fase.ESCOLHA, "Aguardando segunda leitura via RMI");
+            verificar(remoto.confirmarLeitura(o.token()), "Leitura do segundo via RMI");
             var primeiro = remoto.obterEstado(x.token()).turno() == 1 ? x : o;
             var pool = Executors.newFixedThreadPool(2);
             try {
@@ -494,7 +499,7 @@ public final class RegrasTest {
             var outroSnapshot = remoto.obterEstado(primeiro.token());
             verificar(!new String(outroSnapshot.tabuleiro()).equals("---------")
                     && outroSnapshot.reservasMs()[primeiro.jogadorId()] == 30_000, "Snapshots RMI são independentes");
-            tempo.set(Partida.REVELACAO_MS + 38_000);
+            tempo.set(38_000);
             verificar(ticks.await(3, TimeUnit.SECONDS), "Scheduler avança sem consultas");
             verificar(remoto.obterEstado(primeiro.token()).turnos()[3 - primeiro.jogadorId()] == 1, "Timeout via scheduler");
         } finally {

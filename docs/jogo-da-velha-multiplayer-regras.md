@@ -123,7 +123,7 @@ O jogador tem peças nos cantos 1 e 3, e a casa 2 completaria a linha. O advers�
 ## Regras adotadas
 
 1. **Relógio híbrido.** Cada turno tem 8 segundos gratuitos. O tempo adicional sai da reserva individual de 30 segundos para toda a partida. Ao vencer o prazo, o servidor escolhe uma casa válida ao acaso. Se uma Jogada dupla tiver sido ativada, o servidor completa apenas as colocações pendentes enquanto a partida continuar.
-2. **Escolha secreta de cartas.** Cada jogador recebe quatro cartas distintas, escolhe duas e confirma uma vez. A ordem de uso é sorteada e revelada ao dono da mão antes da primeira jogada. O relógio só começa após as duas confirmações e 1,5 segundo reservado à revelação. Os descartes ficam ocultos. Cada carta é descartada ao ser usada e revelada no histórico público.
+2. **Escolha secreta de cartas.** Cada jogador recebe quatro cartas distintas, escolhe duas e confirma uma vez. A ordem de uso é sorteada e revelada ao dono da mão antes da primeira jogada. Depois da revelação, cada jogador confirma que leu sua mão. O relógio começa quando os dois estiverem prontos. Os descartes ficam ocultos. Cada carta é descartada ao ser usada e revelada no histórico público.
 3. **Limite com empate.** A partida termina empatada ao completar 30 turnos por jogador, preservando a vitória por linha na última ação.
 
 Os comandos de execução estão no [README](../README.md). O [roteiro de validação](implementacao-e-testes.md) descreve os cenários de teste.

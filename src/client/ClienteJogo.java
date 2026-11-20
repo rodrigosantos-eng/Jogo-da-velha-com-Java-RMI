@@ -37,7 +37,7 @@ public final class ClienteJogo {
             var sessao = jogo.conectar(nome, reconexao);
             System.out.println("Você entrou como " + Apresentacao.jogador(sessao.jogadorId()));
             System.out.println("Token privado para reconexão: " + sessao.token());
-            System.out.println("Comandos: e POSIÇÃO POSIÇÃO, j CASA, c CARTA [ORIGEM [DESTINO]], r, estado, q");
+            System.out.println("Comandos: e POSIÇÃO POSIÇÃO, p (pronto após ler), j CASA, c CARTA [ORIGEM [DESTINO]], r, estado, q");
             new ClienteJogo(jogo, sessao.token()).executar(entrada);
         } catch (Exception erro) {
             System.err.println("Falha ao entrar: " + erro.getMessage());
@@ -64,6 +64,7 @@ public final class ClienteJogo {
             boolean aceito = switch (partes[0]) {
                 case "E" -> partes.length == 3 && jogo.escolherCartas(token,
                         Integer.parseInt(partes[1]), Integer.parseInt(partes[2]));
+                case "P" -> partes.length == 1 && jogo.confirmarLeitura(token);
                 case "J" -> partes.length == 2 && jogo.realizarJogada(token, Integer.parseInt(partes[1]));
                 case "C" -> partes.length >= 2 && partes.length <= 4 && jogo.usarCarta(token,
                         Carta.valueOf(partes[1]), posicao(partes, 2), posicao(partes, 3));
@@ -128,6 +129,15 @@ public final class ClienteJogo {
             for (int i = 1; i <= estado.quantidadeCartasFechadas(); i++) texto.append('[').append(i).append("] ");
             texto.append('\n');
             texto.append("Habilidades do jogo: ").append(java.util.Arrays.toString(Carta.values())).append('\n');
+        }
+        if (estado.fase() == EstadoJogo.Fase.ESCOLHA && estado.escolheuCartas()) {
+            texto.append(estado.leuCartas() ? "Aguardando o adversário confirmar a leitura."
+                    : "Leia a ordem abaixo e digite p quando estiver pronto.").append('\n');
+            for (int i = 0; i < estado.mao().size(); i++) {
+                Carta carta = estado.mao().get(i);
+                texto.append(i + 1).append("ª habilidade: ").append(carta).append(" · ")
+                        .append(ClienteJogoGUI.efeitoCarta(carta)).append('\n');
+            }
         }
         if (estado.totalJogadores() == 2) {
             texto.append("Sua mão (ordem sorteada): ").append(estado.mao()).append(" | Cartas do adversário: ")

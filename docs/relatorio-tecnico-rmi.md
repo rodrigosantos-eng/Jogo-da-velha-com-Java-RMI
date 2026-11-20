@@ -6,7 +6,7 @@ Este relatório descreve a implementação atual do jogo da velha multiplayer em
 
 ### 3.1. Contrato e comunicação
 
-A interface `IJogo` estende `java.rmi.Remote` e declara os seis métodos remotamente invocáveis da aplicação. Todos declaram `java.rmi.RemoteException`, conforme o contrato RMI:
+A interface `IJogo` estende `java.rmi.Remote` e declara os sete métodos remotamente invocáveis da aplicação. Todos declaram `java.rmi.RemoteException`, conforme o contrato RMI:
 
 ```java
 public interface IJogo extends Remote {
@@ -18,6 +18,8 @@ public interface IJogo extends Remote {
 
     boolean escolherCartas(String token, int primeira, int segunda)
             throws RemoteException;
+
+    boolean confirmarLeitura(String token) throws RemoteException;
 
     boolean realizarJogada(String token, int posicao)
             throws RemoteException;
@@ -76,7 +78,7 @@ O objeto `EstadoJogo` contém fase, resultado, jogador solicitante, quantidade d
 - **Parâmetros:** `token` autentica o participante; `primeira` e `segunda` identificam duas posições distintas de 1 a 4.
 - **Retorno:** `true` se a seleção for aceita; `false` se a fase não permitir a escolha, o jogador já tiver confirmado, as posições forem iguais ou estiverem fora de 1 a 4.
 - **Exceções:** `RemoteException` e `SecurityException`, nas condições gerais de comunicação e autenticação.
-- **Comportamento:** armazena a escolha privada após sortear a ordem das duas cartas. Quando ambos confirmam, o servidor aguarda 1,5 segundo para revelar as mãos antes de iniciar a fase `JOGANDO` e o relógio.
+- **Comportamento:** armazena a escolha privada após sortear a ordem das duas cartas. Cada escolha confirmada fica disponível apenas ao jogador que a fez. `confirmarLeitura(token)` registra que esse jogador já leu sua mão. Quando os dois confirmam a leitura, o servidor inicia a fase `JOGANDO` e o relógio. A leitura confirmada é preservada na reconexão.
 
 #### 3.3.4. `realizarJogada`
 
@@ -138,7 +140,7 @@ As fases organizam as operações permitidas:
 
 ### 4.2. Exclusão mútua no objeto remoto
 
-O runtime RMI pode atender requisições de clientes em threads diferentes. Para impedir que essas threads alterem simultaneamente a partida, todos os seis métodos públicos que implementam `IJogo` em `JogoServant` são declarados `synchronized`.
+O runtime RMI pode atender requisições de clientes em threads diferentes. Para impedir que essas threads alterem simultaneamente a partida, todos os sete métodos públicos que implementam `IJogo` em `JogoServant` são declarados `synchronized`.
 
 Cada chamada adquire o monitor da mesma instância de `JogoServant`. Enquanto uma thread executa uma operação, as demais aguardam a liberação desse monitor. Isso abrange tanto alterações quanto consultas, impedindo que um snapshot seja construído durante uma modificação parcial. A liberação e a aquisição do monitor também garantem a visibilidade das alterações entre as threads.
 
@@ -180,7 +182,7 @@ Os clientes usam polling para atualizar a apresentação. Logo, podem mostrar te
 
 ### 4.6. Evidências de validação e alcance das garantias
 
-A suíte `tests/server/RegrasTest.java` foi executada com **362 verificações aprovadas**, cobrindo regras, autenticação, isolamento de snapshots, efeitos temporários, timeout, abandono e revanche. Na integração RMI, duas threads enviam jogadas concorrentes pelo stub para um turno comum: o teste verifica que apenas uma é aceita e que somente um turno é contabilizado. Outro cenário verifica a execução do scheduler sem consultas de clientes.
+A suíte `tests/server/RegrasTest.java` foi executada com **432 verificações aprovadas**, cobrindo regras, autenticação, isolamento de snapshots, efeitos temporários, timeout, abandono e revanche. Na integração RMI, duas threads enviam jogadas concorrentes pelo stub para um turno comum: o teste verifica que apenas uma é aceita e que somente um turno é contabilizado. Outro cenário verifica a execução do scheduler sem consultas de clientes.
 
 O teste `tests/client/GuiTest.java` também foi aprovado com dois clientes Swing e servidor RMI real, exercitando seleção, jogadas, resultado, revanche, reconexão e aplicação de carta. O [roteiro de validação](implementacao-e-testes.md) registra também o teste dos clientes de terminal.
 

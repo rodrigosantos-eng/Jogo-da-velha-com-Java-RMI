@@ -9,7 +9,7 @@ public record EstadoJogo(
         int turno, int vencedor, int rodada, int colocacoesRestantes,
         char[] tabuleiro, int[] idades, int[] escudos, int[] bloqueios, int[] linhaVencedora,
         int[] turnos, long[] reservasMs, long restanteMs, boolean cartasLiberadas, boolean duplaAtiva,
-        boolean escolheuCartas, boolean pediuRevanche, int pedidosRevanche,
+        boolean escolheuCartas, boolean leuCartas, boolean pediuRevanche, int pedidosRevanche,
         int quantidadeCartasFechadas, List<Carta> mao, int cartasAdversarias,
         List<UsoCarta> historico, List<PerfilJogador> jogadores) implements Serializable {
     private static final long serialVersionUID = 1L;
@@ -18,7 +18,7 @@ public record EstadoJogo(
 
     public enum Resultado { SEM_RESULTADO, LINHA, EMPATE_LINHAS, LIMITE_TURNOS, ABANDONO, ABANDONO_MUTUO }
 
-    public record PerfilJogador(String nome, int colocacoes, int pecas, boolean pronto, int cargaCarta) implements Serializable {
+    public record PerfilJogador(String nome, int colocacoes, int pecas, boolean pronto, boolean leuCartas, int cargaCarta) implements Serializable {
         private static final long serialVersionUID = 1L;
     }
 

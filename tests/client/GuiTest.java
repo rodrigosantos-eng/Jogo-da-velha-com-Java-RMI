@@ -29,13 +29,15 @@ public final class GuiTest {
             ClienteJogoGUI o = entrar("Jogador O");
             String tokenX = edt(() -> campo(x, "sessao", Sessao.class).token());
             String tokenO = edt(() -> campo(o, "sessao", Sessao.class).token());
-            esperar(() -> edt(() -> campo(x, "cartasFechadas", JButton[].class)[3].isShowing()), "Oferta antes da seleção");
+            esperar(() -> edt(() -> campo(x, "cartasFechadas", JButton[].class)[3].isEnabled()), "Oferta antes da seleção");
             edt(() -> {
                 var oferta = List.of(campo(x, "cartasFechadas", JButton[].class));
                 if (!botoesCartas(x).isEmpty() || !oferta.getFirst().getText().contains("Carta 1")) {
                     throw new AssertionError("A seleção mostra somente versos numerados");
                 }
-                oferta.get(0).doClick();
+                var primeira = oferta.getFirst();
+                primeira.getActionMap().get("selecionarCarta").actionPerformed(
+                        new java.awt.event.ActionEvent(primeira, 0, "Enter"));
                 verificarSemAcao(x, "Uma carta não pode ser confirmada");
                 oferta.get(1).doClick();
                 var confirmar = campo(x, "confirmar", JButton.class);
@@ -55,6 +57,7 @@ public final class GuiTest {
                 return nomes[0].getText().contains("Jogador X · Você")
                         && nomes[1].getText().contains("Jogador O");
             }), "Identidades dos jogadores na tela de seleção");
+            clicar(edt(() -> campo(x, "sorteio", TelaSorteio.class).guia), "Abre guia separado");
             esperar(() -> edt(() -> campo(x, "introducao", JPanel.class).isShowing()),
                     "Introdução das habilidades antes da partida");
             edt(() -> {
@@ -67,6 +70,7 @@ public final class GuiTest {
                 if (anterior.equals(rotulo.getText())) throw new AssertionError("Navegação entre habilidades");
                 return null;
             });
+            clicar(campo(x, "voltarAoSorteio", JButton.class), "Volta ao sorteio");
             edt(() -> {
                 x.setSize(440, 400);
                 return null;
@@ -74,28 +78,32 @@ public final class GuiTest {
             esperar(() -> edt(() -> {
                 var janela = (JScrollPane) x.getContentPane();
                 var confirmar = campo(x, "confirmar", JButton.class);
-                var intro = campo(x, "introducao", JPanel.class);
                 var viewport = janela.getViewport();
-                var guia = SwingUtilities.convertRectangle(intro.getParent(), intro.getBounds(), viewport.getView());
                 var botao = SwingUtilities.convertRectangle(confirmar.getParent(), confirmar.getBounds(), viewport.getView());
-                if (!janela.getVerticalScrollBar().isVisible() || botao.y <= guia.y + guia.height) return false;
+                if (!janela.getVerticalScrollBar().isVisible()) return false;
                 confirmar.scrollRectToVisible(new java.awt.Rectangle(confirmar.getSize()));
                 return viewport.getViewRect().contains(botao);
-            }), "Janela compacta empilha os painéis e permite alcançar a confirmação");
+            }), "Janela compacta permite alcançar a confirmação");
             edt(() -> {
                 x.setSize(960, 690);
                 return null;
             });
-            esperar(() -> edt(() -> {
-                var janela = (JScrollPane) x.getContentPane();
-                var confirmar = campo(x, "confirmar", JButton.class);
-                var intro = campo(x, "introducao", JPanel.class);
-                var guia = SwingUtilities.convertRectangle(intro.getParent(), intro.getBounds(), janela.getViewport());
-                var botao = SwingUtilities.convertRectangle(confirmar.getParent(), confirmar.getBounds(), janela.getViewport());
-                return botao.x >= guia.x + guia.width;
-            }), "Painel de cartas retorna à lateral ao ampliar");
+            edt(() -> {
+                var tela = campo(o, "sorteio", TelaSorteio.class);
+                campo(tela, "movimentoReduzido", JCheckBox.class).doClick();
+                return null;
+            });
             escolher(x);
             escolher(o);
+            esperar(() -> edt(() -> {
+                var tela = campo(o, "sorteio", TelaSorteio.class);
+                return tela.leitura.isEnabled() && !tela.revelando();
+            }), "Movimento reduzido mantém a confirmação disponível");
+            ler(x);
+            if (remoto.obterEstado(tokenO).fase() != Fase.ESCOLHA) {
+                throw new AssertionError("Uma leitura não inicia a partida");
+            }
+            ler(o);
 
             ClienteJogoGUI primeiro = remoto.obterEstado(tokenX).turno() == 1 ? x : o;
             ClienteJogoGUI segundo = primeiro == x ? o : x;
@@ -143,6 +151,8 @@ public final class GuiTest {
                     "Ordem sorteada revelada antes da partida");
             Carta escolha = remoto.obterEstado(tokenInicial).mao().getFirst();
             escolher(outro);
+            ler(abreRevanche);
+            ler(outro);
             esperar(() -> remoto.obterEstado(tokenX).fase() == Fase.JOGANDO, "Revanche começou");
             for (int casa : new int[]{0, 1, 2, 3, 7, 8}) {
                 jogar(casa == 0 || casa == 2 || casa == 7 ? abreRevanche : outro, casa);
@@ -275,6 +285,10 @@ public final class GuiTest {
         }), "Confirmar cartas fechadas");
     }
 
+    private static void ler(ClienteJogoGUI gui) throws Exception {
+        clicar(edt(() -> campo(gui, "sorteio", TelaSorteio.class).leitura), "Confirma leitura da mão");
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<Carta, JButton> botoesCartas(ClienteJogoGUI gui) throws Exception {
         return campo(gui, "botoesCartas", Map.class);
@@ -307,8 +321,8 @@ public final class GuiTest {
         throw new AssertionError(descricao);
     }
 
-    private static <T> T campo(ClienteJogoGUI gui, String nome, Class<T> tipo) throws Exception {
-        Field campo = ClienteJogoGUI.class.getDeclaredField(nome);
+    private static <T> T campo(Object gui, String nome, Class<T> tipo) throws Exception {
+        Field campo = gui.getClass().getDeclaredField(nome);
         campo.setAccessible(true);
         return tipo.cast(campo.get(gui));
     }

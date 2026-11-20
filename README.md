@@ -36,7 +36,7 @@ Em janelas estreitas, os painéis ficam empilhados e a rolagem vertical dá aces
 
 Na interface gráfica:
 
-1. Informe o nome. Quando ambos entrarem, explore as sete habilidades no guia e clique em **Rever efeito** para repetir uma demonstração, clique em dois dos quatro versos numerados e pressione **Confirmar · 2/2**. Clique novamente em uma carta marcada para trocá-la antes de confirmar. A ordem sorteada aparece com os rótulos **1ª** e **2ª**.
+1. Informe o nome. Na tela de sorteio, use **Ver guia das habilidades** para explorar as sete cartas e clique em **Rever efeito** para repetir uma demonstração, clique em dois dos quatro versos numerados e pressione **Confirmar · 2/2**. Clique novamente em uma carta marcada para trocá-la antes de confirmar. As duas cartas viram em sequência, com efeito, dica e ordem de uso. Clique em **Já li minhas habilidades**. O relógio começa após os dois jogadores confirmarem a leitura. Use **Movimento reduzido** para pular as animações da tela.
 2. No seu turno, clique numa casa para colocar. Cada casa mostra sua posição (0 a 8), idade, escudo e bloqueio. Os perfis mostram quem joga com X e O, a quantidade de peças e a reserva de tempo. A etiqueta **Mais antiga** indica qual peça vai sair ao colocar uma quarta.
 3. Para usar Remover, Bloqueio ou Escudo, acompanhe as barras animadas de X e O no painel **Suas cartas**. Clique no contador para entender a carga individual. Quando a próxima carta estiver pronta, clique nela na sua vez e escolha um alvo destacado. Passe o mouse sobre a carta para ver uma sugestão de uso. Para Troca, clique primeiro na sua peça e depois na adversária. Para voltar à colocação normal, clique em **Cancelar uso da carta** ou pressione Esc antes de escolher o alvo final.
 4. Use o botão de Jogada dupla e clique em duas casas válidas. O relógio continua correndo durante a escolha dos alvos.
@@ -52,6 +52,7 @@ Comandos de exemplo (use somente cartas da sua mão e alvos válidos):
 
 ```text
 e 1 3                 escolhe as cartas fechadas nas posições 1 e 3
+p                     confirma que já leu as cartas reveladas
 j 4                    coloca na casa 4 (digitar apenas 4 também funciona)
 c REMOVER 0            remove peça adversária da casa 0
 c BLOQUEIO 5           bloqueia a casa vazia 5

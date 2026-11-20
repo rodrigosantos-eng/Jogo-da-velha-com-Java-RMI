@@ -45,36 +45,20 @@ public final class ClienteJogoGUI extends JFrame {
     private final JLabel tituloCartas = rotulo("Cartas", 20, Font.BOLD, TEXTO);
     private final ProgressoCartas progressoCartas = new ProgressoCartas();
     private final JLabel dicaCartas = rotulo(VAZIO, 12, Font.PLAIN, SECUNDARIO);
-    private final Timer destaqueSorteio = new Timer(850, e -> dicaCartas.setForeground(SECUNDARIO));
     private final JLabel cartasAdversarias = rotulo(VAZIO, 12, Font.PLAIN, SECUNDARIO);
     private final Botao sessaoBotao = new Botao("Minha sessão", false);
-    private final Botao confirmar = new Botao("Confirmar · 0/2", true);
+    private final TelaSorteio sorteio = new TelaSorteio(this::atualizarControles);
+    private final Botao confirmar = sorteio.confirmar;
+    private final Botao[] cartasFechadas = sorteio.versos;
+    private final Botao voltarAoSorteio = new Botao("Voltar ao sorteio", true);
     private final Botao cancelar = new Botao("Cancelar uso da carta", false);
     private final Botao revanche = new Botao("Pedir revanche", true);
     private final Botao tentarEntrar = new Botao("Tentar novamente", true);
-    private long inicioRevelacao;
-    private final Timer animacaoRevelacao = new Timer(16, e -> animarRevelacao());
-    private final JPanel listaCartas = new JPanel(new GridLayout(0, 1, 0, 7)) {
-        private static final long serialVersionUID = 1L;
-        @Override protected void paintChildren(Graphics graphics) {
-            if (!animacaoRevelacao.isRunning()) {
-                super.paintChildren(graphics);
-                return;
-            }
-            Graphics2D g = (Graphics2D) graphics.create();
-            double progresso = Math.clamp((System.nanoTime() - inicioRevelacao) / 650_000_000.0, 0, 1);
-            double escala = 0.1 + 0.9 * Math.sin(progresso * Math.PI / 2);
-            g.translate(getWidth() * (1 - escala) / 2, 0);
-            g.scale(escala, 1);
-            g.setComposite(AlphaComposite.SrcOver.derive((float) progresso));
-            super.paintChildren(g);
-            g.dispose();
-        }
-    };
+    private final JPanel listaCartas = new JPanel(new GridLayout(0, 1, 0, 7));
     private final EnumMap<Carta, Botao> botoesCartas = new EnumMap<>(Carta.class);
     private final transient List<Integer> escolhidas = new ArrayList<>(2);
-    private final Botao[] cartasFechadas = new Botao[4];
-    private final JPanel selecaoFechada = new JPanel(new GridLayout(2, 2, 8, 8));
+    private final JPanel lateral;
+    private boolean guiaAberto;
     private final IntroducaoCartas introducao = new IntroducaoCartas();
     private final JPanel centro = new JPanel(new CardLayout());
     private final JPanel atividade = painel(13);
@@ -105,7 +89,6 @@ public final class ClienteJogoGUI extends JFrame {
         this.nome = nome;
         this.reconexao = reconexao;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        destaqueSorteio.setRepeats(false);
         JPanel conteudo = new PainelRedimensionavel();
         conteudo.setBackground(FUNDO);
         conteudo.setBorder(new EmptyBorder(18, 22, 18, 22));
@@ -119,7 +102,7 @@ public final class ClienteJogoGUI extends JFrame {
         JPanel area = new JPanel(new BorderLayout(12, 12));
         area.setOpaque(false);
         JPanel tabuleiro = montarTabuleiro();
-        JPanel lateral = montarLateral();
+        lateral = montarLateral();
         area.add(tabuleiro, BorderLayout.CENTER);
         area.add(lateral, BorderLayout.EAST);
         conteudo.add(area, BorderLayout.CENTER);
@@ -147,8 +130,7 @@ public final class ClienteJogoGUI extends JFrame {
             @Override public void windowClosed(WindowEvent e) {
                 encerrado = true;
                 polling.stop();
-                destaqueSorteio.stop();
-                animacaoRevelacao.stop();
+                sorteio.interromper();
             }
         });
         getRootPane().registerKeyboardAction(e -> cancelar.doClick(0),
@@ -226,7 +208,32 @@ public final class ClienteJogoGUI extends JFrame {
         }
         centro.setOpaque(false);
         centro.add(grade, "tabuleiro");
-        centro.add(introducao, "introducao");
+        JPanel guia = new JPanel(new BorderLayout(0, 10));
+        guia.setOpaque(false);
+        guia.add(introducao, BorderLayout.CENTER);
+        guia.add(voltarAoSorteio, BorderLayout.SOUTH);
+        centro.add(guia, "introducao");
+        centro.add(sorteio, "sorteio");
+        sorteio.guia.addActionListener(e -> {
+            guiaAberto = true;
+            introducao.preparar();
+            mostrarTela();
+        });
+        topo.add(sorteio.guia);
+        voltarAoSorteio.addActionListener(e -> {
+            guiaAberto = false;
+            introducao.encerrar();
+            mostrarTela();
+        });
+        for (int i = 0; i < cartasFechadas.length; i++) {
+            int posicao = i + 1;
+            cartasFechadas[i].addActionListener(e -> {
+                if (!escolhidas.remove(Integer.valueOf(posicao)) && escolhidas.size() < 2) escolhidas.add(posicao);
+                atualizarControles();
+            });
+        }
+        confirmar.addActionListener(e -> escolher());
+        sorteio.leitura.addActionListener(e -> acao(() -> jogo.confirmarLeitura(sessao.token()), false));
         painel.add(centro, BorderLayout.CENTER);
 
         JPanel rodape = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -276,30 +283,14 @@ public final class ClienteJogoGUI extends JFrame {
         listaCartas.setOpaque(false);
         JPanel lista = new JPanel(new BorderLayout());
         lista.setOpaque(false);
-        JPanel maos = coluna();
-        for (int i = 0; i < cartasFechadas.length; i++) {
-            int posicao = i + 1;
-            Botao verso = new Botao("◆  Carta " + posicao, false);
-            verso.setPreferredSize(new Dimension(105, 63));
-            verso.addActionListener(e -> {
-                if (!escolhidas.remove(Integer.valueOf(posicao)) && escolhidas.size() < 2) escolhidas.add(posicao);
-                atualizarControles();
-            });
-            cartasFechadas[i] = verso;
-            selecaoFechada.add(verso);
-        }
-        maos.add(selecaoFechada);
-        maos.add(listaCartas);
-        lista.add(maos, BorderLayout.NORTH);
+        lista.add(listaCartas, BorderLayout.NORTH);
         painelCartas.add(lista);
 
         JPanel controlesCartas = coluna();
         controlesCartas.add(Box.createVerticalStrut(7));
-        controlesCartas.add(confirmar);
         controlesCartas.add(cancelar);
         controlesCartas.add(Box.createVerticalStrut(4));
         controlesCartas.add(cartasAdversarias);
-        confirmar.addActionListener(e -> escolher());
         cancelar.addActionListener(e -> {
             limparAlvos();
             atualizarControles();
@@ -361,17 +352,14 @@ public final class ClienteJogoGUI extends JFrame {
         }
         if (novaRodada) {
             escolhidas.clear();
-            if (novo.fase() == Fase.ESCOLHA) introducao.preparar();
+            guiaAberto = false;
+            if (novo.fase() == Fase.ESCOLHA && !novo.escolheuCartas()) sorteio.preparar();
         }
-        if (novo.escolheuCartas() && !novo.mao().isEmpty() && (novaRodada || !estado.escolheuCartas())) {
-            dicaCartas.setForeground(X);
-            destaqueSorteio.restart();
-            inicioRevelacao = System.nanoTime();
-            animacaoRevelacao.restart();
+        if (novo.fase() == Fase.ESCOLHA && novo.escolheuCartas() && (novaRodada || !estado.escolheuCartas())) {
+            sorteio.revelar(novo.mao());
         }
-        ((CardLayout) centro.getLayout()).show(centro, novo.fase() == Fase.ESCOLHA ? "introducao" : "tabuleiro");
-        if (novo.fase() != Fase.ESCOLHA) introducao.encerrar();
         estado = novo;
+        mostrarTela();
         conectado = true;
         aguardandoEstado = false;
 
@@ -421,7 +409,8 @@ public final class ClienteJogoGUI extends JFrame {
             nomes[i].setToolTipText(marca + " · " + perfil.nome() + identificacao);
             String dados = switch (novo.fase()) {
                 case ESPERA -> "Na sala";
-                case ESCOLHA -> perfil.pronto() ? "Escolha confirmada" : "Escolhendo cartas";
+                case ESCOLHA -> perfil.leuCartas() ? "Pronto para jogar"
+                        : perfil.pronto() ? "Lendo habilidades" : "Escolhendo cartas";
                 case JOGANDO -> perfil.pecas() + "/3 peças · reserva "
                         + Apresentacao.segundos(novo.reservasMs()[id]) + " s";
                 case ENCERRADA -> novo.vencedor() == 0 ? "Empate"
@@ -431,9 +420,16 @@ public final class ClienteJogoGUI extends JFrame {
         }
     }
 
-    private void animarRevelacao() {
-        if (System.nanoTime() - inicioRevelacao >= 650_000_000) animacaoRevelacao.stop();
-        listaCartas.repaint();
+    private void mostrarTela() {
+        boolean preparando = estado != null && estado.fase() == Fase.ESCOLHA;
+        sorteio.guia.setVisible(preparando && !guiaAberto);
+        lateral.setVisible(!preparando);
+        ((CardLayout) centro.getLayout()).show(centro,
+                preparando ? (guiaAberto ? "introducao" : "sorteio") : "tabuleiro");
+        if (!preparando) {
+            sorteio.interromper();
+            introducao.encerrar();
+        }
     }
 
     private void montarCartas(List<Carta> visiveis) {
@@ -556,10 +552,8 @@ public final class ClienteJogoGUI extends JFrame {
     private void atualizarControles() {
         boolean escolhendo = escolhendo();
         boolean terminou = estado != null && estado.fase() == Fase.ENCERRADA;
-        boolean podeEscolher = escolhendo && podeInteragir();
+        boolean podeEscolher = escolhendo && podeInteragir() && !sorteio.embaralhando();
         boolean cartasAtivas = podeUsarCartas();
-        selecaoFechada.setVisible(escolhendo);
-        listaCartas.setVisible(!escolhendo);
         for (int i = 0; i < cartasFechadas.length; i++) {
             boolean marcada = escolhidas.contains(i + 1);
             cartasFechadas[i].setSelected(marcada);
@@ -579,7 +573,15 @@ public final class ClienteJogoGUI extends JFrame {
         }
         atividade.setVisible(estado != null && (estado.fase() == Fase.JOGANDO || terminou));
         confirmar.setVisible(escolhendo);
-        confirmar.setText("Confirmar · " + escolhidas.size() + "/2");
+        confirmar.setText(ocupado ? "Confirmando…" : "Confirmar · " + escolhidas.size() + "/2");
+        boolean emRevelacao = estado != null && estado.fase() == Fase.ESCOLHA && estado.escolheuCartas();
+        sorteio.leitura.setVisible(emRevelacao);
+        sorteio.leitura.setText(emRevelacao && estado.leuCartas() ? "Aguardando adversário"
+                : ocupado && emRevelacao ? "Confirmando…" : "Já li minhas habilidades");
+        sorteio.leitura.setEnabled(emRevelacao && !estado.leuCartas() && !sorteio.revelando() && podeInteragir());
+        sorteio.orientar(escolhendo ? (sorteio.embaralhando() ? "Embaralhando as cartas…" : "Escolha duas cartas pelo verso.")
+                : emRevelacao && estado.leuCartas() ? "A partida começa quando os dois estiverem prontos."
+                : "Leia suas duas habilidades na ordem sorteada.");
         confirmar.setEnabled(podeEscolher && escolhidas.size() == 2);
         cancelar.setVisible(cartaAtiva != null);
         cancelar.setEnabled(cartaAtiva != null && cartasAtivas);
@@ -619,8 +621,7 @@ public final class ClienteJogoGUI extends JFrame {
         return switch (estado.fase()) {
             case ESPERA -> "Aguardando adversário";
             case ESCOLHA -> escolhendo() ? "Prepare sua mão"
-                    : estado.jogadores().stream().allMatch(EstadoJogo.PerfilJogador::pronto)
-                    ? "Mãos reveladas" : "Aguardando adversário";
+                    : estado.leuCartas() ? "Aguardando adversário" : "Sua mão foi revelada";
             case JOGANDO -> estado.turno() == estado.jogadorId() ? "Sua vez" : "Vez do adversário";
             case ENCERRADA -> Apresentacao.status(estado);
         };
@@ -633,7 +634,7 @@ public final class ClienteJogoGUI extends JFrame {
         return switch (estado.fase()) {
             case ESPERA -> "Abra um segundo cliente no mesmo servidor.";
             case ESCOLHA -> escolhendo() ? "Os nomes ficam ocultos até confirmar."
-                    : "Veja a ordem das suas habilidades no painel de cartas.";
+                    : "Confira a ordem e confirme quando estiver pronto.";
             case JOGANDO -> instrucaoJogada();
             case ENCERRADA -> estado.pediuRevanche() ? "Aguardando a confirmação do adversário."
                     : estado.pedidosRevanche() > 0 ? "Seu adversário pediu revanche." : "Jogue novamente com uma revanche.";
