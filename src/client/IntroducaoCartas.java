@@ -91,6 +91,8 @@ final class IntroducaoCartas extends JPanel {
             case REMOVER -> "Desmonte uma ameaça.";
             case BLOQUEIO -> "Feche uma ameaça.";
             case ESCUDO -> "Proteja sua melhor peça.";
+            case RECUO -> "Mantenha a idade da peça.";
+            case RENOVAR -> "A posição fica igual.";
             case TROCA -> "Confira as duas linhas.";
             case JOGADA_DUPLA -> "Tente completar uma linha.";
         };

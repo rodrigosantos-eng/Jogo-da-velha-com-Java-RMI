@@ -38,14 +38,14 @@ A peça mais velha de cada jogador fica visualmente marcada (esmaecida, com cont
 
 ### Como o jogador as recebe
 
-Antes da partida começar, existe uma fase rápida de escolha. Cada jogador vê 4 cartas sorteadas do baralho e escolhe 2 para levar. As escolhas são simultâneas e secretas. Isso já cria um mini-jogo: o que o oponente vai levar? Se eu levar Remover, ele levará Escudo?
+Antes da partida começar, existe uma fase rápida de escolha. Cada jogador vê 4 cartas distintas sorteadas entre as 7 do baralho e escolhe 2 para levar. As escolhas são simultâneas e secretas. Isso já cria um mini-jogo: o que o oponente vai levar? Se eu levar Remover, ele levará Escudo?
 
 ### Regras de uso
 
 - Usar uma carta consome o turno inteiro (exceto a Jogada dupla). Esse é o custo principal e o que impede o abuso: usar poder é sempre abrir mão de posicionar uma peça.
 - Cada carta só pode ser usada uma vez.
 - Só uma carta por turno.
-- A ordem da escolha define a primeira e a segunda carta. A primeira fica disponível após o primeiro turno completo do jogador. O turno de uso consome a carta e reinicia a carga. Depois dele, um novo turno próprio deve terminar para liberar a segunda.
+- Depois da confirmação, o servidor embaralha as duas cartas e revela a ordem apenas ao dono da mão. A primeira fica disponível após o primeiro turno completo do jogador. O turno de uso consome a carta e reinicia a carga. Depois dele, um novo turno próprio deve terminar para liberar a segunda.
 - Quando uma carta é usada, ela é revelada para os dois, então ambos sabem o que já foi gasto.
 
 ### Informação oculta
@@ -61,6 +61,8 @@ Cada jogador vê as próprias cartas, e o adversário só vê quantas cartas res
 | **Escudo** | Protege uma das suas peças de Remover e Troca durante os 3 turnos completos seguintes | Não impede que a peça suma por idade. Isso mantém a regra base intacta e dá peso à decisão de qual peça proteger |
 | **Troca** | Troca de lugar uma peça sua com uma do adversário | Os dois alvos devem estar sem Escudo. Cada peça mantém sua idade original. Linhas formadas são verificadas para os dois jogadores |
 | **Jogada dupla** | Coloca duas peças seguidas no mesmo turno | A ativação mantém o turno aberto para as duas colocações. O desaparecimento por idade ocorre antes da verificação de vitória em cada colocação. Uma vitória encerra a dupla imediatamente |
+| **Recuo** | Move uma peça própria para uma casa vazia e não bloqueada | Mantém sua idade e o escudo, se houver. Encerra o turno e pode completar uma linha |
+| **Renovar** | Torna uma peça própria a mais recente | Mantém a posição e o escudo, se houver. Encerra o turno |
 
 ### Caso especial da Troca
 
@@ -121,7 +123,7 @@ O jogador tem peças nos cantos 1 e 3, e a casa 2 completaria a linha. O advers�
 ## Regras adotadas
 
 1. **Relógio híbrido.** Cada turno tem 8 segundos gratuitos. O tempo adicional sai da reserva individual de 30 segundos para toda a partida. Ao vencer o prazo, o servidor escolhe uma casa válida ao acaso. Se uma Jogada dupla tiver sido ativada, o servidor completa apenas as colocações pendentes enquanto a partida continuar.
-2. **Escolha secreta de cartas.** Cada jogador recebe quatro cartas distintas, escolhe duas na ordem de uso e confirma uma vez. O relógio só começa após as duas confirmações. Cada carta é descartada ao ser usada e revelada no histórico público.
+2. **Escolha secreta de cartas.** Cada jogador recebe quatro cartas distintas, escolhe duas e confirma uma vez. A ordem de uso é sorteada e revelada ao dono da mão antes da primeira jogada. O relógio só começa após as duas confirmações. Cada carta é descartada ao ser usada e revelada no histórico público.
 3. **Limite com empate.** A partida termina empatada ao completar 30 turnos por jogador, preservando a vitória por linha na última ação.
 
 Os comandos de execução estão no [README](../README.md). O [roteiro de validação](implementacao-e-testes.md) descreve os cenários de teste.

@@ -127,7 +127,7 @@ public final class ClienteJogo {
             texto.append("Oferta: ").append(estado.oferta()).append('\n');
         }
         if (estado.totalJogadores() == 2) {
-            texto.append("Sua mão: ").append(estado.mao()).append(" | Cartas do adversário: ")
+            texto.append("Sua mão (ordem sorteada): ").append(estado.mao()).append(" | Cartas do adversário: ")
                     .append(estado.cartasAdversarias()).append('\n');
         }
         for (int i = 0; i < 9; i++) {

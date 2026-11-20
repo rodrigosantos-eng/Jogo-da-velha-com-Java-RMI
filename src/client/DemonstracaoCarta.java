@@ -27,6 +27,8 @@ final class DemonstracaoCarta extends JComponent {
             case REMOVER -> O;
             case BLOQUEIO -> ALERTA;
             case ESCUDO -> X;
+            case RECUO -> new Color(118, 219, 238);
+            case RENOVAR -> new Color(242, 164, 207);
             case TROCA -> new Color(192, 169, 255);
             case JOGADA_DUPLA -> new Color(135, 196, 255);
         };
@@ -43,7 +45,7 @@ final class DemonstracaoCarta extends JComponent {
         for (int i = 0; i < 9; i++) {
             int x = esquerda + i % 3 * passo;
             int y = topo + i / 3 * passo;
-            boolean alvo = i == 4 || (i == 0 && carta == Carta.TROCA)
+            boolean alvo = i == 4 || (i == 0 && (carta == Carta.TROCA || carta == Carta.RECUO))
                     || (i == 8 && carta == Carta.JOGADA_DUPLA);
             g.setColor(alvo ? cor(carta).darker().darker() : PAINEL);
             g.fillRoundRect(x, y, lado, lado, 10, 10);
@@ -62,6 +64,12 @@ final class DemonstracaoCarta extends JComponent {
                         lado - 2 * margem, lado - 2 * margem, 10, 10);
                 marca(g, "X", esquerda, topo, passo, lado, 4, 1);
             }
+            case RENOVAR -> {
+                marca(g, "X", esquerda, topo, passo, lado, 4, 1);
+                marca(g, transicao < 0.5 ? "1" : "3", esquerda, topo - passo / 4, passo, lado, 5, 1);
+            }
+            case RECUO -> marca(g, "X", esquerda - (int) (passo * transicao),
+                    topo - (int) (passo * transicao), passo, lado, 4, 1);
             case TROCA -> {
                 marca(g, "X", esquerda + (int) (passo * transicao), topo + (int) (passo * transicao),
                         passo, lado, 0, 1);

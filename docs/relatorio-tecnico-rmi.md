@@ -76,7 +76,7 @@ O objeto `EstadoJogo` contém fase, resultado, jogador solicitante, quantidade d
 - **Parâmetros:** `token` autentica o participante; `primeira` e `segunda` identificam as duas cartas escolhidas.
 - **Retorno:** `true` se a seleção for aceita; `false` se a fase não permitir a escolha, o jogador já tiver confirmado, as cartas forem iguais ou alguma delas não pertencer à oferta. Valores nulos também são recusados.
 - **Exceções:** `RemoteException` e `SecurityException`, nas condições gerais de comunicação e autenticação.
-- **Comportamento:** armazena a escolha privada. Quando ambos confirmam, inicia a fase `JOGANDO` e o relógio do primeiro turno.
+- **Comportamento:** armazena a escolha privada após sortear a ordem das duas cartas. Quando ambos confirmam, inicia a fase `JOGANDO` e o relógio do primeiro turno.
 
 #### 3.3.4. `realizarJogada`
 
@@ -102,6 +102,8 @@ O objeto `EstadoJogo` contém fase, resultado, jogador solicitante, quantidade d
 | `BLOQUEIO` | Casa vazia, ainda sem bloqueio | Ignorado |
 | `ESCUDO` | Casa com peça própria | Ignorado |
 | `TROCA` | Casa com peça própria sem escudo | Casa com peça adversária sem escudo |
+| `RECUO` | Casa com peça própria | Casa vazia e não bloqueada |
+| `RENOVAR` | Casa com peça própria | Ignorado |
 | `JOGADA_DUPLA` | Ignorado; clientes enviam `-1` | Ignorado; clientes enviam `-1` |
 
 #### 3.3.6. `solicitarReinicio`
@@ -167,7 +169,7 @@ As consultas periódicas dos clientes atualizam o último contato autenticado. A
 As rotinas do motor mantêm os seguintes invariantes dentro das seções críticas:
 
 - Cada jogador possui no máximo três peças após a conclusão de uma colocação; a verificação de vitória ocorre depois da remoção por idade.
-- O tabuleiro e as filas referem-se às mesmas peças. Remover atualiza ambos; Troca muda suas casas, preservando a ordem nas filas.
+- O tabuleiro e as filas referem-se às mesmas peças. Remover atualiza ambos; Troca e Recuo mudam suas casas e preservam a ordem nas filas. Renovar move a peça ao final da fila.
 - Cartas são retiradas da mão somente após a validação e aplicação do efeito.
 - Contadores de turnos controlam a expiração dos escudos; bloqueios são removidos ao concluir o turno do jogador afetado.
 - Reserva, turno atual, colocações restantes e resultado são decididos no servidor.
@@ -178,7 +180,7 @@ Os clientes usam polling para atualizar a apresentação. Logo, podem mostrar te
 
 ### 4.6. Evidências de validação e alcance das garantias
 
-A suíte `tests/server/RegrasTest.java` foi executada com **320 verificações aprovadas**, cobrindo regras, autenticação, isolamento de snapshots, efeitos temporários, timeout, abandono e revanche. Na integração RMI, duas threads enviam jogadas concorrentes pelo stub para um turno comum: o teste verifica que apenas uma é aceita e que somente um turno é contabilizado. Outro cenário verifica a execução do scheduler sem consultas de clientes.
+A suíte `tests/server/RegrasTest.java` foi executada com **355 verificações aprovadas**, cobrindo regras, autenticação, isolamento de snapshots, efeitos temporários, timeout, abandono e revanche. Na integração RMI, duas threads enviam jogadas concorrentes pelo stub para um turno comum: o teste verifica que apenas uma é aceita e que somente um turno é contabilizado. Outro cenário verifica a execução do scheduler sem consultas de clientes.
 
 O teste `tests/client/GuiTest.java` também foi aprovado com dois clientes Swing e servidor RMI real, exercitando seleção, jogadas, resultado, revanche, reconexão e aplicação de carta. O [roteiro de validação](implementacao-e-testes.md) registra também o teste dos clientes de terminal.
 

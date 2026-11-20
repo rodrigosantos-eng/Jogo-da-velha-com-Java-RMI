@@ -45,6 +45,7 @@ public final class ClienteJogoGUI extends JFrame {
     private final JLabel tituloCartas = rotulo("Cartas", 20, Font.BOLD, TEXTO);
     private final ProgressoCartas progressoCartas = new ProgressoCartas();
     private final JLabel dicaCartas = rotulo(VAZIO, 12, Font.PLAIN, SECUNDARIO);
+    private final Timer destaqueSorteio = new Timer(850, e -> dicaCartas.setForeground(SECUNDARIO));
     private final JLabel cartasAdversarias = rotulo(VAZIO, 12, Font.PLAIN, SECUNDARIO);
     private final Botao sessaoBotao = new Botao("Minha sessão", false);
     private final Botao confirmar = new Botao("Confirmar · 0/2", true);
@@ -76,7 +77,7 @@ public final class ClienteJogoGUI extends JFrame {
     private String avisoTurno = "";
     private String mensagemAcao = "";
     private Carta cartaAtiva;
-    private int origemTroca = -1;
+    private int origemCarta = -1;
 
     private ClienteJogoGUI(String host, String nome, String reconexao) {
         super("Jogo da Velha");
@@ -84,6 +85,7 @@ public final class ClienteJogoGUI extends JFrame {
         this.nome = nome;
         this.reconexao = reconexao;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        destaqueSorteio.setRepeats(false);
         JPanel conteudo = new PainelRedimensionavel();
         conteudo.setBackground(FUNDO);
         conteudo.setBorder(new EmptyBorder(18, 22, 18, 22));
@@ -125,6 +127,7 @@ public final class ClienteJogoGUI extends JFrame {
             @Override public void windowClosed(WindowEvent e) {
                 encerrado = true;
                 polling.stop();
+                destaqueSorteio.stop();
             }
         });
         getRootPane().registerKeyboardAction(e -> cancelar.doClick(0),
@@ -325,6 +328,11 @@ public final class ClienteJogoGUI extends JFrame {
             escolhidas.clear();
             if (novo.fase() == Fase.ESCOLHA) introducao.preparar(novo.oferta());
         }
+        if (novo.escolheuCartas() && !novo.mao().isEmpty() && (novaRodada || !estado.escolheuCartas())) {
+            dicaCartas.setForeground(X);
+            destaqueSorteio.restart();
+            if (novo.fase() == Fase.ESCOLHA) introducao.mostrar(novo.mao().getFirst());
+        }
         ((CardLayout) centro.getLayout()).show(centro, novo.fase() == Fase.ESCOLHA ? "introducao" : "tabuleiro");
         if (novo.fase() != Fase.ESCOLHA) introducao.encerrar();
         estado = novo;
@@ -420,14 +428,14 @@ public final class ClienteJogoGUI extends JFrame {
                 return;
             }
             cartaAtiva = cartaAtiva == carta ? null : carta;
-            origemTroca = -1;
+            origemCarta = -1;
         }
         atualizarControles();
     }
 
     private void limparAlvos() {
         cartaAtiva = null;
-        origemTroca = -1;
+        origemCarta = -1;
     }
 
     private void escolher() {
@@ -441,14 +449,18 @@ public final class ClienteJogoGUI extends JFrame {
         Carta carta = cartaAtiva;
         if (carta == null || estado.duplaAtiva()) {
             acao(() -> jogo.realizarJogada(sessao.token(), casa), false);
-        } else if (carta == Carta.TROCA && origemTroca < 0) {
-            origemTroca = casa;
+        } else if (usaDoisAlvos(carta) && origemCarta < 0) {
+            origemCarta = casa;
             atualizarControles();
         } else {
-            int origem = carta == Carta.TROCA ? origemTroca : casa;
-            int destino = carta == Carta.TROCA ? casa : -1;
+            int origem = usaDoisAlvos(carta) ? origemCarta : casa;
+            int destino = usaDoisAlvos(carta) ? casa : -1;
             usarCarta(carta, origem, destino);
         }
+    }
+
+    private static boolean usaDoisAlvos(Carta carta) {
+        return carta == Carta.TROCA || carta == Carta.RECUO;
     }
 
     private void usarCarta(Carta carta, int origem, int destino) {
@@ -512,7 +524,7 @@ public final class ClienteJogoGUI extends JFrame {
             Botao botao = item.getValue();
             boolean marcada = escolhendo ? escolhidas.contains(item.getKey()) : item.getKey() == cartaAtiva;
             botao.setSelected(marcada);
-            int ordem = (escolhendo ? escolhidas : estado.mao()).indexOf(item.getKey());
+            int ordem = escolhendo ? -1 : estado.mao().indexOf(item.getKey());
             if (!escolhendo && ordem >= 0 && estado.mao().size() == 1) ordem = 1;
             String prefixo = ordem < 0 ? "" : (ordem + 1) + "ª · ";
             botao.setText(prefixo + nomeCarta(item.getKey()) + (marcada ? "  ✓" : ""));
@@ -549,7 +561,7 @@ public final class ClienteJogoGUI extends JFrame {
                 int posicao = i;
                 boolean venceu = Arrays.stream(estado.linhaVencedora()).anyMatch(p -> p == posicao);
                 casa.mostrar(estado.tabuleiro()[i], estado.idades()[i], estado.escudos()[i],
-                        estado.bloqueios()[i] != 0, venceu, origemTroca == i);
+                        estado.bloqueios()[i] != 0, venceu, origemCarta == i);
             }
         }
     }
@@ -587,20 +599,26 @@ public final class ClienteJogoGUI extends JFrame {
             case REMOVER -> "Remover: clique em uma peça adversária sem escudo.";
             case BLOQUEIO -> "Bloqueio: clique na casa vazia que quer bloquear.";
             case ESCUDO -> "Escudo: clique na sua peça que quer proteger.";
-            case TROCA -> origemTroca < 0 ? "Troca: clique primeiro em uma peça sua."
+            case RENOVAR -> "Renovar: clique na peça que quer tornar mais nova.";
+            case RECUO -> origemCarta < 0 ? "Recuo: clique primeiro em uma peça sua."
+                    : "Recuo: clique agora em uma casa livre.";
+            case TROCA -> origemCarta < 0 ? "Troca: clique primeiro em uma peça sua."
                     : "Troca: clique agora em uma peça adversária.";
             case JOGADA_DUPLA -> "Clique em uma casa livre.";
         };
     }
 
     private String dicaCartas() {
-        if (escolhendo()) return "Clique em duas cartas na ordem de uso.";
+        if (escolhendo()) return "Escolha duas cartas. A ordem será sorteada.";
         if (estado == null || estado.fase() == Fase.ESPERA) return "Você escolhe suas cartas antes de jogar.";
-        if (estado.fase() == Fase.ESCOLHA) return "Escolha confirmada.";
+        if (estado.fase() == Fase.ESCOLHA) return "Ordem sorteada · sua mão é secreta.";
         if (estado.fase() == Fase.ENCERRADA) return "Partida encerrada.";
         if (estado.duplaAtiva()) return "Jogada dupla em andamento.";
         if (estado.mao().isEmpty()) return "Você usou todas as suas cartas.";
-        if (!estado.cartasLiberadas()) return "Conclua um turno seu para carregar a carta.";
+        if (!estado.cartasLiberadas()) {
+            return estado.turnos()[estado.jogadorId()] == 0 ? "Ordem sorteada. Jogue para carregar."
+                    : "Conclua um turno seu para carregar a carta.";
+        }
         if (estado.turno() != estado.jogadorId()) return "Disponíveis na sua vez.";
         if (cartaAtiva != null) return "Escolha um alvo destacado no tabuleiro.";
         return "Use uma carta ou coloque uma peça.";
@@ -634,8 +652,9 @@ public final class ClienteJogoGUI extends JFrame {
         return switch (cartaAtiva) {
             case REMOVER -> adversaria && semEscudo;
             case BLOQUEIO -> marca == '-' && estado.bloqueios()[casa] == 0;
-            case ESCUDO -> minha;
-            case TROCA -> semEscudo && (origemTroca < 0 ? minha : adversaria);
+            case ESCUDO, RENOVAR -> minha;
+            case RECUO -> origemCarta < 0 ? minha : marca == '-' && estado.bloqueios()[casa] != estado.jogadorId();
+            case TROCA -> semEscudo && (origemCarta < 0 ? minha : adversaria);
             case JOGADA_DUPLA -> false;
         };
     }
@@ -645,6 +664,8 @@ public final class ClienteJogoGUI extends JFrame {
             case REMOVER -> "Remover";
             case BLOQUEIO -> "Bloqueio";
             case ESCUDO -> "Escudo";
+            case RECUO -> "Recuo";
+            case RENOVAR -> "Renovar";
             case TROCA -> "Troca";
             case JOGADA_DUPLA -> "Jogada dupla";
         };
@@ -654,6 +675,8 @@ public final class ClienteJogoGUI extends JFrame {
         return switch (carta) {
             case REMOVER -> "Use para desfazer uma ameaça do adversário. Encerra o turno.";
             case BLOQUEIO -> "Use para fechar uma casa importante antes da próxima jogada rival. Encerra o turno.";
+            case RECUO -> "Reposicione uma peça sem gastar sua idade. Encerra o turno.";
+            case RENOVAR -> "Preserve uma peça importante da próxima remoção por idade. Encerra o turno.";
             case ESCUDO -> "Use para proteger uma peça importante contra Remover e Troca. Encerra o turno.";
             case TROCA -> "Use para montar uma linha ou desfazer uma ameaça. Confira as duas linhas antes da troca.";
             case JOGADA_DUPLA -> "Use quando duas colocações ajudarem a montar uma linha. Ativar gasta a carta.";
@@ -665,6 +688,8 @@ public final class ClienteJogoGUI extends JFrame {
             case REMOVER -> "Retire uma peça adversária sem escudo.";
             case BLOQUEIO -> "Feche uma casa vazia por um turno.";
             case ESCUDO -> "Proteja uma peça sua por três turnos.";
+            case RECUO -> "Mova sua peça para uma casa livre.";
+            case RENOVAR -> "Torne uma peça sua a mais recente.";
             case TROCA -> "Troque uma peça sua por uma adversária.";
             case JOGADA_DUPLA -> "Coloque até duas peças neste turno.";
         };

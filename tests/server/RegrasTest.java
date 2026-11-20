@@ -25,6 +25,7 @@ public final class RegrasTest {
         selecaoEPrivacidade();
         fifoEVitoria();
         recargaDeCartas();
+        sorteioEReordemDasPecas();
         removerEscudoEBloqueio();
         troca();
         dupla();
@@ -49,7 +50,13 @@ public final class RegrasTest {
         long agora;
 
         Cenario(long seed) {
-            partida = new Partida(() -> agora, new Random(seed));
+            this(new Random(seed) {
+                @Override public boolean nextBoolean() { return false; }
+            });
+        }
+
+        Cenario(Random sorteio) {
+            partida = new Partida(() -> agora, sorteio);
             x = partida.conectar("X", null);
             o = partida.conectar("O", null);
             primeiro = partida.obterEstado(x.token()).turno() == 1 ? x.token() : o.token();
@@ -188,6 +195,44 @@ public final class RegrasTest {
         verificar(c.estado().mao().isEmpty() && !c.estado().cartasLiberadas(), "Mão vazia encerra o progresso");
     }
 
+    private static void sorteioEReordemDasPecas() {
+        for (boolean inverter : new boolean[]{false, true}) {
+            var c = new Cenario(new Random(21) {
+                @Override public boolean nextBoolean() { return inverter; }
+            });
+            var oferta = c.estado().oferta();
+            verificar(oferta.size() == 4 && oferta.stream().distinct().count() == 4, "Quatro cartas distintas");
+            escolher(c.partida, c.primeiro, oferta.subList(0, 2));
+            verificar(c.estado().mao().equals(inverter ? List.of(oferta.get(1), oferta.get(0)) : oferta.subList(0, 2)),
+                    "Servidor revela a ordem sorteada já na seleção");
+            verificar(c.outroEstado().mao().isEmpty(), "Ordem da mão continua privada");
+        }
+
+        var c = iniciar(List.of(Carta.RECUO, Carta.RENOVAR), List.of());
+        c.sequencia(0, 1, 2, 3, 7, 8);
+        verificar(!c.partida.usarCarta(c.primeiro, Carta.RECUO, 0, 1), "Recuo rejeita casa ocupada");
+        verificar(!c.partida.usarCarta(c.primeiro, Carta.RECUO, 1, 5), "Recuo rejeita peça adversária");
+        c.usar(c.primeiro, Carta.RECUO, 0, 4);
+        var estado = c.estado();
+        verificar(estado.tabuleiro()[0] == '-' && estado.idades()[4] == 1
+                && estado.idades()[2] == 2 && estado.historico().getFirst().destino() == 4,
+                "Recuo move e mantém fila, revela destino");
+        c.jogar(c.segundo, 5);
+        c.jogar(c.primeiro, 6);
+        c.jogar(c.segundo, 1);
+        verificar(!c.partida.usarCarta(c.primeiro, Carta.RENOVAR, 1, -1), "Renovar rejeita peça adversária");
+        String tabuleiro = new String(c.estado().tabuleiro());
+        c.usar(c.primeiro, Carta.RENOVAR, 2, -1);
+        estado = c.estado();
+        verificar(estado.idades()[7] == 1 && estado.idades()[6] == 2 && estado.idades()[2] == 3
+                && tabuleiro.equals(new String(estado.tabuleiro())), "Renovar altera a fila e mantém as posições");
+
+        c = iniciar(List.of(Carta.RECUO), List.of(Carta.BLOQUEIO));
+        c.sequencia(0, 1, 2);
+        c.usar(c.segundo, Carta.BLOQUEIO, 4, -1);
+        verificar(!c.partida.usarCarta(c.primeiro, Carta.RECUO, 0, 4), "Recuo respeita Bloqueio");
+    }
+
     private static void removerEscudoEBloqueio() {
         Cenario c = iniciar(List.of(Carta.ESCUDO, Carta.BLOQUEIO), List.of(Carta.REMOVER, Carta.TROCA));
         c.sequencia(0, 1, 2, 3, 7, 8);
@@ -319,7 +364,9 @@ public final class RegrasTest {
 
     private static void estadoAposDupla(Cenario c) {
         var estado = c.estado();
-        verificar(estado.tabuleiro()[0] == '-' && estado.tabuleiro()[2] == '-'
+        char marca = estado.jogadorId() == 1 ? 'X' : 'O';
+        verificar(estado.tabuleiro()[2] == '-' && estado.tabuleiro()[8] == marca
+                && new String(estado.tabuleiro()).chars().filter(peca -> peca == marca).count() == 3
                 && estado.turnos()[estado.jogadorId()] == 4
                 && estado.reservasMs()[estado.jogadorId()] == 0 && !estado.duplaAtiva(),
                 "Timeout da dupla completa somente a colocação pendente");

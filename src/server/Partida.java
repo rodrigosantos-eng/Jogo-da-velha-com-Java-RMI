@@ -119,11 +119,10 @@ final class Partida {
         duplaAtiva = false;
         for (int id = 1; id <= 2; id++) {
             List<Carta> baralho = new ArrayList<>(List.of(Carta.values()));
-            baralho.remove(sorteio.nextInt(baralho.size()));
             for (int i = baralho.size() - 1; i > 0; i--) {
                 Collections.swap(baralho, i, sorteio.nextInt(i + 1));
             }
-            jogadores[id].preparar(agora, List.copyOf(baralho));
+            jogadores[id].preparar(agora, List.copyOf(baralho.subList(0, 4)));
         }
     }
 
@@ -147,6 +146,7 @@ final class Partida {
                 || !jogador.oferta.contains(segunda)) return false;
         jogador.mao.add(primeira);
         jogador.mao.add(segunda);
+        if (sorteio.nextBoolean()) Collections.swap(jogador.mao, 0, 1);
         jogador.escolheu = true;
         if (jogadores[outro(jogador.sessao.jogadorId())].escolheu) {
             fase = Fase.JOGANDO;
@@ -173,7 +173,7 @@ final class Partida {
         // O turno que usa a carta termina antes de começar a recarga.
         jogador.liberarCartaNoTurno = jogador.turnos + 2;
         int alvo = carta == Carta.JOGADA_DUPLA ? -1 : origem;
-        historico.add(new UsoCarta(turno, carta, alvo, carta == Carta.TROCA ? destino : -1));
+        historico.add(new UsoCarta(turno, carta, alvo, carta == Carta.TROCA || carta == Carta.RECUO ? destino : -1));
         switch (carta) {
             case REMOVER -> remover(tabuleiro[origem]);
             case BLOQUEIO -> bloqueios[origem] = outro(turno);
@@ -182,6 +182,17 @@ final class Partida {
                 tabuleiro[origem].escudo = DURACAO_ESCUDO + 1;
             }
             case TROCA -> trocar(origem, destino);
+            case RECUO -> {
+                Peca peca = tabuleiro[origem];
+                tabuleiro[origem] = null;
+                peca.casa = destino;
+                tabuleiro[destino] = peca;
+            }
+            case RENOVAR -> {
+                Peca peca = tabuleiro[origem];
+                jogador.fila.remove(peca);
+                jogador.fila.add(peca);
+            }
             case JOGADA_DUPLA -> {
                 duplaAtiva = true;
                 colocacoesRestantes = 2;
@@ -196,7 +207,8 @@ final class Partida {
         return switch (carta) {
             case REMOVER -> pertence(origem, outro(turno)) && tabuleiro[origem].escudo == 0;
             case BLOQUEIO -> casaValida(origem) && tabuleiro[origem] == null && bloqueios[origem] == 0;
-            case ESCUDO -> pertence(origem, turno);
+            case ESCUDO, RENOVAR -> pertence(origem, turno);
+            case RECUO -> pertence(origem, turno) && casaLivre(destino);
             case TROCA -> pertence(origem, turno) && pertence(destino, outro(turno))
                     && tabuleiro[origem].escudo == 0 && tabuleiro[destino].escudo == 0;
             case JOGADA_DUPLA -> true;
