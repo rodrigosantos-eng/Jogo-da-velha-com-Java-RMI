@@ -2,7 +2,7 @@
 
 ## Contexto
 
-Jogo da velha multiplayer de 2 jogadores, com regras inovadoras para ficar mais divertido, competitivo e interessante. Este documento descreve três mecânicas principais (peças que desaparecem, cartas de poder e timer por jogada) e como elas funcionam do ponto de vista do jogo, decisão por decisão. O foco é o design das regras, não a implementação.
+Jogo da velha multiplayer de 2 jogadores, com regras inovadoras para ficar mais divertido, competitivo e interessante. Este documento descreve três mecânicas principais (peças que desaparecem, cartas de poder e timer por jogada) e como elas funcionam do ponto de vista do jogo, decisão por decisão. As seções de alternativas registram o desenho original. A seção **Regras adotadas** consolida o comportamento da versão atual.
 
 ---
 
@@ -13,7 +13,7 @@ Jogo da velha multiplayer de 2 jogadores, com regras inovadoras para ficar mais 
 ### Como uma partida flui
 
 - Nas 3 primeiras jogadas de cada um, o jogo é igual ao clássico: ninguém perde nada.
-- A partir da 4ª jogada, toda peça colocada custa uma peça antiga. Toda jogada passa a ser uma troca: "o que eu ganho aqui versus o que eu perco ali".
+- Quando o jogador já tem três peças, cada colocação faz a mais antiga desaparecer. Toda jogada passa a ser uma troca: "o que eu ganho aqui versus o que eu perco ali".
 - O tabuleiro fica sempre com no máximo 6 peças, então nunca lota e o empate por tabuleiro cheio deixa de existir.
 
 ### O que isso muda na estratégia
@@ -22,11 +22,11 @@ Jogo da velha multiplayer de 2 jogadores, com regras inovadoras para ficar mais 
 - É possível prever o futuro do adversário: se a peça mais antiga dele vai sumir na próxima jogada, sabe-se exatamente que casa vai abrir e que ameaça vai cair. Isso dá a sensação de jogar xadrez em miniatura.
 - Jogar numa casa "só para ocupar" fica barato, porque a peça dura pouco.
 
-### Decisões de regra a tomar (e sugestão)
+### Ordem das ações e limite de turnos
 
-1. **A peça antiga some antes ou depois de checar a vitória?** Sugestão: coloca a peça nova, remove a antiga, depois verifica a vitória. Assim a regra é previsível e o jogador sabe que não pode contar com uma peça prestes a sumir.
-2. **A casa liberada pode ser usada pelo adversário no mesmo turno?** Não. Ela só fica livre quando o turno dele começar, o que dá uma ordem clara de eventos.
-3. **E se os dois ficarem em loop infinito?** Jogadores perfeitos podem se neutralizar indefinidamente. Definir um limite (por exemplo, 30 turnos por jogador) e, ao atingi-lo, entrar em morte súbita ou declarar empate. Na prática, jogadores humanos raramente chegam lá, mas a regra evita partidas intermináveis.
+1. **A peça antiga some antes ou depois de checar a vitória?** A peça nova entra, a mais antiga sai e então a linha é verificada. Assim a regra é previsível e o jogador sabe que não pode contar com uma peça prestes a sumir.
+2. **A casa liberada pode ser usada pelo adversário no mesmo turno?** O adversário só pode usar a casa liberada no próprio turno. O jogador ativo pode reutilizá-la na segunda colocação da Jogada dupla.
+3. **E se os dois ficarem em loop infinito?** Jogadores perfeitos podem se neutralizar indefinidamente. Ao completar 30 turnos por jogador sem vitória, a partida termina empatada. Jogar uma carta conta como um turno, inclusive a Jogada dupla. Na prática, jogadores humanos raramente chegam lá, mas a regra evita partidas intermináveis.
 
 ### Como o jogador enxerga isso
 
@@ -45,7 +45,7 @@ Antes da partida começar, existe uma fase rápida de escolha. Cada jogador vê 
 - Usar uma carta consome o turno inteiro (exceto a Jogada dupla). Esse é o custo principal e o que impede o abuso: usar poder é sempre abrir mão de posicionar uma peça.
 - Cada carta só pode ser usada uma vez.
 - Só uma carta por turno.
-- As cartas só ficam disponíveis depois que cada jogador tiver colocado ao menos 2 peças. Assim a abertura não vira uma sequência de poderes sem tabuleiro.
+- As cartas ficam disponíveis após três colocações de cada jogador, ao final da abertura. Assim a abertura não vira uma sequência de poderes sem tabuleiro.
 - Quando uma carta é usada, ela é revelada para os dois, então ambos sabem o que já foi gasto.
 
 ### Informação oculta
@@ -57,14 +57,14 @@ Cada jogador vê as próprias cartas, e o adversário só vê quantas cartas res
 | Carta | O que faz exatamente | Regras e limites |
 |---|---|---|
 | **Remover** | Apaga uma peça do adversário no tabuleiro | Não funciona em peça com Escudo. A casa fica livre imediatamente, e o adversário tem uma peça a menos na fila (o que o ajuda a não ser forçado a perder outra por idade tão cedo, algo a considerar no balanceamento) |
-| **Bloqueio** | Escolhe uma casa vazia; o adversário não pode jogar nela no próximo turno | Dura só 1 turno. Ideal para impedir uma vitória iminente, e a casa fica marcada com cadeado |
-| **Escudo** | Protege uma das suas peças de Remover e Troca por 3 turnos | Não impede que a peça suma por idade. Isso mantém a regra base intacta e dá peso à decisão de qual peça proteger |
-| **Troca** | Troca de lugar uma peça sua com uma do adversário | Cada peça mantém sua idade original. Se a troca formar linha para alguém, ela é contada normalmente |
-| **Jogada dupla** | Coloca duas peças seguidas no mesmo turno | É a única carta que não gasta o turno, por isso é a mais forte. Sugestão: o desaparecimento por idade acontece após cada colocação, e a vitória é checada após cada uma |
+| **Bloqueio** | Escolhe uma casa vazia; o adversário não pode jogar nela no próximo turno | Dura só 1 turno. Ideal para impedir uma vitória iminente, e a casa recebe uma indicação de bloqueio |
+| **Escudo** | Protege uma das suas peças de Remover e Troca durante os 3 turnos completos seguintes | Não impede que a peça suma por idade. Isso mantém a regra base intacta e dá peso à decisão de qual peça proteger |
+| **Troca** | Troca de lugar uma peça sua com uma do adversário | Os dois alvos devem estar sem Escudo. Cada peça mantém sua idade original. Linhas formadas são verificadas para os dois jogadores |
+| **Jogada dupla** | Coloca duas peças seguidas no mesmo turno | A ativação mantém o turno aberto para as duas colocações. O desaparecimento por idade ocorre antes da verificação de vitória em cada colocação. Uma vitória encerra a dupla imediatamente |
 
 ### Caso especial da Troca
 
-Se, depois de trocar, surgir uma linha de 3 para o adversário, quem ganha? Sugestão: o resultado vale como ficou, e vence quem formou a linha, mesmo que seja o adversário. É um risco real de quem usa a carta, e isso é bom, porque cria jogadas ousadas e momentos de "ele fez isso mesmo?".
+Se, depois de trocar, surgir uma linha de 3 para o adversário, quem ganha? Vence quem formou a única linha, mesmo que seja o adversário. Se a Troca formar linhas para os dois, a partida termina empatada. É um risco real de quem usa a carta, e isso é bom, porque cria jogadas ousadas e momentos de "ele fez isso mesmo?".
 
 ### Equilíbrio
 
@@ -96,10 +96,10 @@ Para um primeiro lançamento, a jogada aleatória costuma ser suficiente.
 
 ### Detalhes que fazem diferença na experiência
 
-- O timer só começa depois que as animações da jogada anterior terminam, senão o jogador perde tempo vendo a peça sumir.
+- O relógio começa quando o servidor inicia o turno. Os clientes apresentam as mudanças assim que recebem o novo estado, sem animações que atrasem a interação.
 - Os dois jogadores veem o relógio do outro, para saber quando o adversário está pressionado.
 - Nos últimos 3 segundos há aviso visual e sonoro.
-- Se alguém desconecta, o relógio dele continua correndo por um tempo (30 a 60 segundos) para dar chance de reconexão. Passou disso, perde por abandono. Sem essa regra, uma queda de internet vira uma forma de fugir de uma derrota.
+- Se alguém desconecta, a partida e o relógio continuam. O jogador pode reconectar com seu token privado antes de completar 45 segundos sem contato. A ausência após esse prazo resulta em abandono. Sem essa regra, uma queda de internet vira uma forma de fugir de uma derrota.
 - Usar carta e pensar em usar carta também gastam tempo, então a pressão do relógio pesa mais nas decisões complexas.
 
 ---
@@ -107,10 +107,10 @@ Para um primeiro lançamento, a jogada aleatória costuma ser suficiente.
 ## Como as três juntas formam uma partida
 
 1. **Sala e escolha:** os dois entram na sala e fazem a escolha secreta das 2 cartas.
-2. **Quem começa:** sorteio na primeira partida. Nas seguintes, quem perdeu começa, para compensar a vantagem de quem joga primeiro.
+2. **Quem começa:** sorteio na primeira partida. Nas revanches, quem perdeu começa. Depois de um empate, alterna-se quem inicia.
 3. **Fase de abertura (turnos 1 a 6):** cada um coloca 3 peças. Cartas bloqueadas, sem desaparecimento ainda. O foco é posicionamento e leitura do adversário.
 4. **Fase de meio de jogo:** o tabuleiro começa a girar, com peças sumindo, cartas entrando em cena e o relógio apertando. É o coração do jogo.
-5. **Final:** vitória por linha de 3, por abandono ou por esgotamento de tempo. Em seguida, tela de resultado com revanche em um clique.
+5. **Final:** vitória por linha de 3 ou por abandono. Linhas simultâneas após Troca, abandono no mesmo instante e limite de turnos resultam em empate. O esgotamento do relógio do turno aciona uma colocação automática. A revanche começa após um pedido de cada jogador e abre uma nova seleção de cartas.
 
 ### Exemplo de momento "uau"
 
@@ -118,10 +118,10 @@ O jogador tem peças nos cantos 1 e 3, e a casa 2 completaria a linha. O advers�
 
 ---
 
-## Decisões em aberto
+## Regras adotadas
 
-Três escolhas que mexem em todo o restante das regras:
+1. **Relógio híbrido.** Cada turno tem 8 segundos gratuitos. O tempo adicional sai da reserva individual de 30 segundos para toda a partida. Ao vencer o prazo, o servidor escolhe uma casa válida ao acaso. Se uma Jogada dupla tiver sido ativada, o servidor completa apenas as colocações pendentes enquanto a partida continuar.
+2. **Escolha secreta de cartas.** Cada jogador recebe quatro cartas distintas, escolhe duas e confirma uma vez. O relógio só começa após as duas confirmações. Cada carta é descartada ao ser usada e revelada no histórico público.
+3. **Limite com empate.** A partida termina empatada ao completar 30 turnos por jogador, preservando a vitória por linha na última ação.
 
-1. **Formato do timer:** fixo, banco de tempo ou híbrido.
-2. **Escolha das cartas:** secreta e simultânea, ou sorteada sem escolha.
-3. **Limite de turnos:** morte súbita ou empate quando a partida passar do limite.
+Os comandos de execução estão no [README](../README.md). O [roteiro de validação](implementacao-e-testes.md) descreve os cenários de teste.

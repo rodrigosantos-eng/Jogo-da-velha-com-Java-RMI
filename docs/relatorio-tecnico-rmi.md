@@ -47,7 +47,7 @@ O método `close()`, disponibilizado por `AutoCloseable` no servente, é uma ope
 
 `Sessao` e `EstadoJogo` implementam `Serializable` e declaram `serialVersionUID = 1L`. São transportados por valor: o cliente recebe dados serializados, sem referências diretas às estruturas internas do servidor. A enumeração `Carta` também pode ser transportada pela serialização Java.
 
-O objeto `EstadoJogo` contém fase, resultado, jogador solicitante, quantidade de jogadores registrados, turno, vencedor, rodada, colocações restantes, tabuleiro, idades das peças, escudos, bloqueios, contadores de turnos, reservas e tempo restante. Também informa seleção de cartas, pedidos de revanche, oferta e mão do solicitante, quantidade de cartas adversárias e histórico público. Os vetores por jogador usam os índices 1 e 2; as casas do tabuleiro usam os índices 0 a 8. O valor `vencedor == 0` deve ser interpretado em conjunto com a fase: durante a partida não há vencedor definido; em uma partida encerrada representa empate.
+O objeto `EstadoJogo` contém fase, resultado, jogador solicitante, quantidade de jogadores registrados, turno, vencedor, rodada, colocações restantes, tabuleiro, idades das peças, escudos, bloqueios, linha vencedora, contadores de turnos, reservas e tempo restante. Também informa seleção de cartas, pedidos de revanche, oferta e mão do solicitante, quantidade de cartas adversárias e histórico público. Os vetores por jogador usam os índices 1 e 2; as casas do tabuleiro usam os índices 0 a 8. O valor `vencedor == 0` deve ser interpretado em conjunto com a fase: durante a partida não há vencedor definido; em uma partida encerrada representa empate.
 
 ### 3.3. Listagem detalhada dos métodos
 
@@ -55,8 +55,8 @@ O objeto `EstadoJogo` contém fase, resultado, jogador solicitante, quantidade d
 
 **Assinatura:** `Sessao conectar(String nome, String tokenReconexao) throws RemoteException`.
 
-- **Parâmetros:** `nome` identifica nominalmente um novo participante; `tokenReconexao` contém a credencial de uma sessão existente. Um token nulo ou vazio solicita um novo ingresso.
-- **Retorno:** `Sessao` com o identificador atribuído e o token privado. Na reconexão, conserva o identificador e o token anteriores; o nome informado não substitui o nome registrado.
+- **Parâmetros:** `nome` é obrigatório no novo ingresso; `tokenReconexao` contém a credencial de uma sessão existente. Um token nulo ou vazio solicita um novo ingresso.
+- **Retorno:** `Sessao` com o identificador atribuído e o token privado. Na reconexão, conserva o identificador e o token anteriores; o nome informado é ignorado na reconexão.
 - **Exceções:** `RemoteException` para falhas da invocação remota; `IllegalArgumentException` para nome nulo ou em branco no novo ingresso; `IllegalStateException` quando um novo ingresso é solicitado com as duas vagas ocupadas; `SecurityException` quando o token de reconexão não corresponde a uma sessão.
 - **Comportamento:** processa prazos pendentes e registra ou reconecta o participante. A segunda inscrição leva à seleção de cartas. Uma reconexão não desfaz um resultado de abandono já consolidado.
 
@@ -117,7 +117,7 @@ O objeto `EstadoJogo` contém fase, resultado, jogador solicitante, quantidade d
 
 As recusas esperadas das regras são representadas predominantemente por `false`. As exceções de autenticação e de ingresso são não verificadas e não aparecem na cláusula `throws`, mas podem ser propagadas ao chamador remoto. A implementação concreta pode omitir `throws RemoteException`; a declaração permanece obrigatória para quem usa o contrato `IJogo`.
 
-Os clientes tratam falhas em blocos genéricos de captura. No terminal, uma falha de comando ou invocação é informada ao usuário; o polling informa perda de comunicação e continua tentando. Na GUI, as chamadas são executadas por `SwingWorker`: o processamento de conclusão captura a falha, consulta sua causa quando disponível, mostra a mensagem e mantém as tentativas periódicas. Não há uma classe própria de exceção para cada regra de negócio.
+Os clientes tratam falhas em blocos genéricos de captura. No terminal, uma falha de comando ou invocação é informada ao usuário; o polling informa perda de comunicação e continua tentando. Na GUI, as chamadas são executadas por `SwingWorker`. Falhas de ingresso são exibidas na janela. Se uma sessão já foi aberta, o cliente indica a perda da conexão e continua o polling. Não há uma classe própria de exceção para cada regra de negócio.
 
 ## 4. Tratamento de Concorrência e Estado do Jogo
 
@@ -172,14 +172,14 @@ As rotinas do motor mantêm os seguintes invariantes dentro das seções crític
 - Contadores de turnos controlam a expiração dos escudos; bloqueios são removidos ao concluir o turno do jogador afetado.
 - Reserva, turno atual, colocações restantes e resultado são decididos no servidor.
 
-`obterEstado` cria novos vetores e listas, incluindo cópias dos bloqueios, da oferta, da mão e do histórico. Depois, o RMI serializa esse objeto para o cliente. Alterar uma resposta recebida não modifica a partida nem expõe a mão do oponente. Os campos do DTO são mutáveis, mas pertencem à cópia enviada ao cliente.
+`obterEstado` cria novos vetores e listas, incluindo cópias dos bloqueios, da oferta, da mão e do histórico. Depois, o RMI serializa esse objeto para o cliente. Alterar uma resposta recebida não modifica a partida nem expõe a mão do oponente. Os vetores pertencem à resposta enviada ao cliente. As listas de cartas e de histórico são imutáveis.
 
 Os clientes usam polling para atualizar a apresentação. Logo, podem mostrar temporariamente uma versão anterior enquanto uma resposta ainda não chegou; a próxima ação é sempre revalidada contra o estado corrente no servidor.
 
 ### 4.6. Evidências de validação e alcance das garantias
 
-A suíte `tests/server/RegrasTest.java` foi executada com **392 verificações aprovadas**, cobrindo regras, autenticação, isolamento de snapshots, efeitos temporários, timeout, abandono e revanche. Na integração RMI, duas threads enviam jogadas concorrentes pelo stub para um turno comum: o teste verifica que apenas uma é aceita e que somente um turno é contabilizado. Outro cenário verifica a execução do scheduler sem consultas de clientes.
+A suíte `tests/server/RegrasTest.java` foi executada com **305 verificações aprovadas**, cobrindo regras, autenticação, isolamento de snapshots, efeitos temporários, timeout, abandono e revanche. Na integração RMI, duas threads enviam jogadas concorrentes pelo stub para um turno comum: o teste verifica que apenas uma é aceita e que somente um turno é contabilizado. Outro cenário verifica a execução do scheduler sem consultas de clientes.
 
-O teste `tests/client/GuiTest.java` também foi aprovado com dois clientes Swing e servidor RMI real, exercitando seleção, jogadas, resultado, revanche e reconexão.
+O teste `tests/client/GuiTest.java` também foi aprovado com dois clientes Swing e servidor RMI real, exercitando seleção, jogadas, resultado, revanche, reconexão e aplicação de carta. O [roteiro de validação](implementacao-e-testes.md) registra também o teste dos clientes de terminal.
 
 Essas garantias se aplicam à instância única de servidor em memória. A implementação não mantém persistência após encerramento do processo nem coordenação entre réplicas. O contrato também não utiliza identificadores de requisição para deduplicação: uma falha de comunicação não prova que a ação deixou de ser executada. Antes de repetir uma operação após falha, o cliente pode consultar o estado para verificar seu resultado.

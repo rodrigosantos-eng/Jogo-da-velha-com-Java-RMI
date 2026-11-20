@@ -1,81 +1,77 @@
 package server;
+
+import interfaces.Carta;
+import interfaces.EstadoJogo;
+import interfaces.IJogo;
+import interfaces.Sessao;
+
 import java.rmi.RemoteException;
 import java.rmi.server.UnicastRemoteObject;
-import java.util.Arrays;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
+import java.util.random.RandomGenerator;
 
-import interfaces.IJogo;
-
-/** Servente que mantém e sincroniza o estado da partida. */
-public class JogoServant extends UnicastRemoteObject implements IJogo {
-    private final char[] tabuleiro = new char[25];
-    private final boolean[] pedidosReinicio = new boolean[3];
-    private int totalJogadores = 0;
-    private int turnoAtual = 1; // Jogador 1 começa
+public class JogoServant extends UnicastRemoteObject implements IJogo, AutoCloseable {
+    private static final long serialVersionUID = 1L;
+    private final transient Partida partida;
+    private final transient ScheduledExecutorService scheduler;
 
     public JogoServant() throws RemoteException {
-        super(1100);
-        Arrays.fill(tabuleiro, '-');
+        this(1100, new Partida(() -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime()),
+                RandomGenerator.getDefault()));
     }
 
-    @Override
-    public synchronized int registrarJogador(String nome) throws RemoteException {
-        if (totalJogadores < 2) {
-            totalJogadores++;
-            System.out.println("Jogador " + totalJogadores + " registrado: " + nome);
-            return totalJogadores;
-        }
-        return -1; // Jogo cheio
+    JogoServant(int porta, LongSupplier relogio, RandomGenerator sorteio) throws RemoteException {
+        this(porta, new Partida(relogio, sorteio));
     }
 
-    @Override
-    public synchronized boolean realizarJogada(int jogadorId, int posicao) throws RemoteException {
-        if (totalJogadores < 2 || jogoEncerrado() || jogadorId != turnoAtual
-                || posicao < 0 || posicao >= 9 || tabuleiro[posicao] != '-') {
-            return false;
-        }
-
-        tabuleiro[posicao] = (jogadorId == 1) ? 'X' : 'O';
-        turnoAtual = (turnoAtual == 1) ? 2 : 1;
-        return true;
+    private JogoServant(int porta, Partida partida) throws RemoteException {
+        super(porta);
+        this.partida = partida;
+        scheduler = Executors.newSingleThreadScheduledExecutor(tarefa -> {
+            Thread thread = new Thread(tarefa, "relogio-partida");
+            thread.setDaemon(true);
+            return thread;
+        });
+        scheduler.scheduleAtFixedRate(this::atualizar, 100, 100, TimeUnit.MILLISECONDS);
     }
 
-    @Override
-    public synchronized boolean solicitarReinicio(int jogadorId) throws RemoteException {
-        if (jogadorId < 1 || jogadorId > 2 || totalJogadores < 2 || !jogoEncerrado()) {
-            return false;
-        }
-
-        pedidosReinicio[jogadorId] = true;
-        if (pedidosReinicio[1] && pedidosReinicio[2]) {
-            Arrays.fill(tabuleiro, '-');
-            Arrays.fill(pedidosReinicio, false);
-            turnoAtual = 1;
-            return true;
-        }
-        return false;
+    private synchronized void atualizar() {
+        partida.atualizar();
     }
 
-    @Override
-    public synchronized String obterEstadoJogo() throws RemoteException {
-        StringBuilder sb = new StringBuilder();
-        sb.append("\nJogadores conectados: ").append(totalJogadores).append("\n");
-        sb.append("Turno do jogador: ").append(turnoAtual).append("\n");
-        sb.append("Pedidos de revanche: ")
-                .append((pedidosReinicio[1] ? 1 : 0) + (pedidosReinicio[2] ? 1 : 0)).append("\n");
-        for (int i = 0; i < 9; i++) {
-            sb.append(tabuleiro[i]).append(' ');
-            if ((i + 1) % 3 == 0) sb.append('\n');
-        }
-        return sb.toString();
+    @Override public synchronized Sessao conectar(String nome, String token) {
+        return partida.conectar(nome, token);
     }
 
-    private boolean jogoEncerrado() {
-        int[][] linhas = {{0,1,2},{3,4,5},{6,7,8},{0,3,6},{1,4,7},{2,5,8},{0,4,8},{2,4,6}};
-        for (int[] linha : linhas) {
-            char marca = tabuleiro[linha[0]];
-            if (marca != '-' && marca == tabuleiro[linha[1]] && marca == tabuleiro[linha[2]]) return true;
+    @Override public synchronized EstadoJogo obterEstado(String token) {
+        return partida.obterEstado(token);
+    }
+
+    @Override public synchronized boolean escolherCartas(String token, Carta primeira, Carta segunda) {
+        return partida.escolherCartas(token, primeira, segunda);
+    }
+
+    @Override public synchronized boolean realizarJogada(String token, int posicao) {
+        return partida.realizarJogada(token, posicao);
+    }
+
+    @Override public synchronized boolean usarCarta(String token, Carta carta, int origem, int destino) {
+        return partida.usarCarta(token, carta, origem, destino);
+    }
+
+    @Override public synchronized boolean solicitarReinicio(String token) {
+        return partida.solicitarReinicio(token);
+    }
+
+    @Override public synchronized void close() {
+        scheduler.shutdownNow();
+        try {
+            UnicastRemoteObject.unexportObject(this, true);
+        } catch (java.rmi.NoSuchObjectException encerrado) {
+            // O servente já foi fechado.
         }
-        for (int i = 0; i < 9; i++) if (tabuleiro[i] == '-') return false;
-        return true;
     }
 }

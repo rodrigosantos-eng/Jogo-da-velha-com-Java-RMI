@@ -1,22 +1,13 @@
 package interfaces;
+
 import java.rmi.Remote;
 import java.rmi.RemoteException;
 
-/**
- * Define quais métodos o cliente pode invocar remotamente
- * IJogo
- */
-public interface IJogo extends Remote{
-
-    //Registra um novo jogador e retorna seu ID
-    int registrarJogador(String nome) throws RemoteException;
-
-    //Executa uma jogada retorna true se for válida
-    boolean realizarJogada(int jogadorId, int posicao) throws RemoteException;
-
-    //Consulta o estado do jogo (tabuleuro e turno)
-    String obterEstadoJogo() throws RemoteException;
-
-    // Registra o pedido de revanche; reinicia quando ambos aceitarem
-    boolean solicitarReinicio(int jogadorId) throws RemoteException;
+public interface IJogo extends Remote {
+    Sessao conectar(String nome, String tokenReconexao) throws RemoteException;
+    EstadoJogo obterEstado(String token) throws RemoteException;
+    boolean escolherCartas(String token, Carta primeira, Carta segunda) throws RemoteException;
+    boolean realizarJogada(String token, int posicao) throws RemoteException;
+    boolean usarCarta(String token, Carta carta, int origem, int destino) throws RemoteException;
+    boolean solicitarReinicio(String token) throws RemoteException;
 }

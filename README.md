@@ -14,11 +14,11 @@ Dois jogadores, tabuleiro 3x3, peças que desaparecem, cinco tipos de cartas e r
 - O primeiro jogador é sorteado na primeira partida. Em revanche, o perdedor começa. Após empate, alterna-se o jogador inicial. A revanche exige os dois pedidos e reinicia seleção, cartas, peças, efeitos, contadores e reservas.
 - Há empate após 30 turnos completos de cada jogador ou se uma Troca completar linhas para ambos. Se apenas o oponente completar uma linha na Troca, ele vence.
 
-O documento original de design está em [docs/jogo-da-velha-multiplayer-regras.md](docs/jogo-da-velha-multiplayer-regras.md). As escolhas que resolvem alternativas e divergências estão em [docs/implementacao-e-testes.md](docs/implementacao-e-testes.md).
+As regras e alternativas de design estão em [docs/jogo-da-velha-multiplayer-regras.md](docs/jogo-da-velha-multiplayer-regras.md). As escolhas que resolvem alternativas e divergências estão em [docs/implementacao-e-testes.md](docs/implementacao-e-testes.md).
 
 ## Executar
 
-Requer JDK instalado (`java` e `javac` no PATH). Na raiz, compile **todos** os fontes novos:
+Requer JDK 21 (`java` e `javac` no PATH). O cliente Swing requer uma sessão gráfica. Na raiz, compile **todos** os fontes novos:
 
 ```powershell
 javac -encoding UTF-8 -d build src/interfaces/*.java src/server/*.java src/client/*.java
@@ -34,9 +34,9 @@ java -cp build client.ClienteJogoGUI
 
 Na interface gráfica:
 
-1. Informe o nome. Quando ambos entrarem, selecione duas cartas com Ctrl + clique e confirme.
+1. Informe o nome. Quando ambos entrarem, selecione duas cartas com Ctrl + clique e clique em **Confirmar duas cartas**.
 2. No seu turno, clique numa casa para colocar. Cada casa mostra sua posição (0 a 8), idade, escudo e bloqueio. A peça mais antiga tem fundo amarelo.
-3. Para usar Remover, Bloqueio ou Escudo, escolha a carta na lista e clique no alvo. Para Troca, clique primeiro na sua peça e depois na adversária. Para voltar a jogar normalmente, selecione `Colocar peca`.
+3. Para usar Remover, Bloqueio ou Escudo, escolha a carta na lista e clique no alvo. Para Troca, clique primeiro na sua peça e depois na adversária. Para voltar a jogar normalmente, selecione `Colocar peça`.
 4. Use o botão de Jogada dupla e clique em duas casas válidas. O relógio continua correndo durante a escolha dos alvos.
 5. Ao terminar, cada jogador clica em Revanche. As novas cartas são escolhidas antes de jogar novamente.
 
@@ -89,6 +89,8 @@ java -cp build server.RegrasTest
 java -cp build client.GuiTest
 ```
 
+Em Linux com Xvfb instalado, o teste Swing também pode ser executado com `xvfb-run -a java -cp build client.GuiTest`.
+
 O primeiro comando de teste verifica regras com relógio controlado e integração TCP/JRMP, sem esperar 45 segundos reais. O teste Swing abre e fecha janelas automaticamente e exige ambiente gráfico com as portas 1099 e 1100 livres: encerre seu servidor antes de executá-lo. O roteiro manual completo e a cobertura estão em [docs/implementacao-e-testes.md](docs/implementacao-e-testes.md).
 
 ## Código
@@ -99,4 +101,4 @@ O primeiro comando de teste verifica regras com relógio controlado e integraç�
 - `client`: interface Swing com chamadas em segundo plano, terminal com heartbeat e apresentação compartilhada.
 - `tests`: testes executáveis sem bibliotecas externas.
 
-Use `build` nos comandos desta documentação; os `.class` antigos em `bin` não representam os fontes atuais.
+Use o diretório `build` para executar as classes recompiladas nesta revisão. O VS Code também usa esse diretório como saída. As classes em `bin` correspondem à versão anterior do jogo.

@@ -2,14 +2,14 @@
 
 ## Decisões sobre o documento de design
 
-O arquivo `jogo-da-velha-multiplayer-regras.md` permanece preservado. Como contém sugestões, alternativas e pontos em aberto, esta implementação fixa as seguintes escolhas:
+O [documento de regras](jogo-da-velha-multiplayer-regras.md) registra as alternativas de projeto e as regras adotadas. A tabela detalha as decisões verificadas nesta implementação.
 
 | Tema | Comportamento adotado |
 |---|---|
 | Temporizador | Híbrido: 8 s por turno + reserva individual de 30 s por partida |
 | Esgotamento | Jogada aleatória válida; não é derrota imediata. É a opção recomendada para o primeiro lançamento. A menção genérica a vitória por tempo no fluxo final não se aplica a este formato |
 | Seleção | Oferta aleatória de 4 cartas distintas dentre os 5 tipos; escolha privada de 2, independente do oponente |
-| Abertura | Cartas após **3 colocações de cada jogador**, seguindo a fase de abertura de seis turnos. A seção que permite após 2 é menos restritiva; foi priorizada a descrição explícita da abertura |
+| Abertura | Cartas após **3 colocações de cada jogador**, seguindo a fase de abertura de seis turnos. A abertura explícita de seis turnos prevaleceu sobre a sugestão anterior de duas colocações por jogador |
 | Limite | Empate ao completar 30 turnos por jogador. Um turno com carta conta; uma dupla conta uma vez. Uma vitória na última jogada tem prioridade sobre o empate |
 | Escudo | Vale pelos próximos 3 turnos globais completos após o turno de uso. Turnos de carta também contam; duas colocações da dupla contam um turno |
 | Bloqueio | Vale durante todo o próximo turno do oponente, inclusive ambas as colocações da dupla. Expira também se o oponente gastar o turno com carta |
@@ -22,7 +22,7 @@ A quarta colocação remove a peça mais antiga somente quando há mais de três
 
 ## Garantias no servidor
 
-O servidor decide legalidade, fases, sorteios, reserva, expiração de efeitos e resultado. O cliente não determina vitória nem envia seu próprio relógio. Chamadas concorrentes e a atualização periódica de tempo usam o mesmo monitor de sincronização.
+O servidor decide legalidade, fases, sorteios, reserva, expiração de efeitos e resultado. O servidor calcula a vitória e o tempo a partir das ações recebidas. Chamadas concorrentes e a atualização periódica de tempo usam o mesmo monitor de sincronização.
 
 Cada operação exige um token de sessão imprevisível. `obterEstado` devolve apenas a oferta/mão do solicitante, quantidade de cartas do oponente e histórico de cartas reveladas; não há endpoint público que entregue as duas mãos. Snapshots são cópias e não alteram o motor. O heartbeat vem do polling automático dos dois clientes, mesmo enquanto o terminal espera entrada.
 
@@ -40,7 +40,7 @@ java -cp build client.GuiTest
 
 `RegrasTest` cobre registro, sorteio inicial, autenticação, seleção e privacidade, ações ilegais, FIFO, remoção antes de vitória, as cinco cartas, validade dos escudos/bloqueios, vitória do adversário em Troca, empate por linhas simultâneas, vitória em ambas as colocações da dupla, tempo gratuito/reserva, timeout, reconexão, abandono, limite de turnos e reinicialização de revanche. Inclui chamadas concorrentes através de stubs RMI reais e isolamento de snapshots serializados. Usa relógio injetado; não precisa aguardar os prazos reais.
 
-`GuiTest` abre duas janelas Swing conectadas por RMI, seleciona cartas nos controles, faz uma sequência vencedora pelos botões do tabuleiro, verifica o resultado, solicita revanche nos dois clientes e reconecta uma janela com o token anterior. As portas 1099/1100 devem estar livres. Os testes não substituem a conferência humana de áudio, aparência e rede entre computadores.
+`GuiTest` abre duas janelas Swing conectadas por RMI, seleciona cartas nos controles, faz uma sequência vencedora pelos botões do tabuleiro, verifica o resultado, solicita revanche nos dois clientes e reconecta uma janela com o token anterior. O teste também valida o uso de uma carta pela interface e a revelação no histórico do adversário. As portas 1099/1100 devem estar livres antes do teste Swing. Em Linux, um display Xvfb serve para essa validação. Os testes não substituem a conferência humana de áudio, aparência e rede entre computadores.
 
 ## Roteiro manual
 
@@ -58,10 +58,11 @@ java -cp build client.GuiTest
 7. Para conferir o terminal junto à GUI, abra um de cada e use os comandos do README. O terminal continua conectado e o relógio continua sendo atualizado enquanto você não digita.
 
 Para testes determinísticos de cartas específicas, limite de 60 turnos e timeout sem depender de sorteios/esperas, use `RegrasTest`. Para testar LAN, siga os passos de IPv4 e firewall do README; a execução automatizada local não comprova conectividade entre máquinas diferentes.
-## Resultado da validação nesta implementação
 
-- Compilação com JDK 22.0.2, UTF-8 e `-Xlint:all`: concluída sem erros nem avisos do compilador.
-- `server.RegrasTest`: **392 verificações aprovadas**, incluindo timeout pelo scheduler sem consultas, reserva após uso de cartas, ausência de reserva em turnos posteriores e bloqueio durante toda a dupla.
-- `client.GuiTest`: aprovado com dois clientes Swing, RMI real, seleção de cartas, sequência vencedora, resultado, revanche e reconexão.
-- `git diff --check`: sem erros de whitespace.
-- Áudio percebido pelo usuário e conectividade entre computadores na LAN permanecem como verificações manuais; não são comprovados por esses testes locais.
+## Resultado da validação
+
+- Compilação dos fontes e testes com OpenJDK 21.0.13.1, UTF-8 e `-Xlint:all` concluída sem avisos.
+- `server.RegrasTest` passou com **305 verificações**, incluindo seleção privada, envelhecimento, cinco cartas, relógio com avanço simulado, abandono, empate, revanche, concorrência por RMI e scheduler.
+- `client.GuiTest` passou sob Xvfb com dois clientes Swing, seleção, vitória, revanche, reconexão e efeito de carta visível ao adversário.
+- Uma validação de processo separado executou `server.ServidorJogo` e dois clientes de terminal. Ambos escolheram cartas, completaram a abertura e receberam o histórico público de uma carta usada. A reconexão de um cliente manteve sua sessão e o histórico.
+- O aviso sonoro depende da sessão gráfica ou do terminal. A percepção do áudio e a conectividade entre computadores na LAN ficam no roteiro de validação manual.
